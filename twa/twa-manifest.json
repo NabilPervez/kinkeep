@@ -1,0 +1,38 @@
+{
+  "packageId": "com.nabilpervez.kinkeep",
+  "host": "kinkeep.netlify.app",
+  "name": "KinKeep",
+  "launcherName": "KinKeep",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#0F111A",
+  "navigationColor": "#0F111A",
+  "navigationColorDark": "#0F111A",
+  "navigationDividerColor": "#0F111A",
+  "navigationDividerColorDark": "#0F111A",
+  "backgroundColor": "#0F111A",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://kinkeep.netlify.app/icons/icon-512.png",
+  "maskableIconUrl": "https://kinkeep.netlify.app/icons/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./kinkeep-upload.keystore",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://kinkeep.netlify.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://kinkeep.netlify.app/",
+  "minSdkVersion": 21
+}

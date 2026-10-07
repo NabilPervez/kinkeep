@@ -2,37 +2,52 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Google Fonts are cached so the app still renders properly offline.
+const googleFonts = [
+  {
+    urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+    handler: 'StaleWhileRevalidate' as const,
+    options: { cacheName: 'google-fonts-stylesheets' },
+  },
+  {
+    urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+    handler: 'CacheFirst' as const,
+    options: {
+      cacheName: 'google-fonts-webfonts',
+      expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+      cacheableResponse: { statuses: [0, 200] },
+    },
+  },
+]
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['vite.svg', 'apple-touch-icon.png', 'maskable-icon-512x512.png'],
+      includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-48.png', 'privacy.html'],
+      workbox: {
+        navigateFallbackDenylist: [/^\/privacy\.html$/, /^\/\.well-known\//],
+        runtimeCaching: googleFonts,
+      },
       manifest: {
+        id: '/',
         name: 'KinKeep',
         short_name: 'KinKeep',
-        description: 'Contact and relationship management tool',
+        description: 'Stay in touch with the people who matter: follow-ups, important dates and notes, all private on your device.',
+        lang: 'en',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
         theme_color: '#0F111A',
         background_color: '#0F111A',
-        display: 'standalone',
+        categories: ['productivity', 'lifestyle', 'social'],
         icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          },
-          {
-            src: 'maskable-icon-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable'
-          }
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ]
       }
     })
