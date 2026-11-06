@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { sounds } from '../utils/sounds';
 import { useNavigate } from 'react-router-dom';
+import { Avatar } from '../components/Avatar';
 import clsx from 'clsx';
 import { DAYS_OF_WEEK, CATEGORIES, FREQUENCIES } from '../constants';
 import type { Contact } from '../types';
@@ -70,12 +71,12 @@ export const Planning: React.FC = () => {
 
     if (!currentContact) {
         return (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-white">
-                <h2 className="text-2xl font-bold mb-4">All Done!</h2>
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+                <h2 className="text-2xl font-semibold mb-4">All Done!</h2>
                 <p className="opacity-60 mb-8">You've planned your outreach for all contacts.</p>
                 <button
                     onClick={() => navigate('/')}
-                    className="px-8 py-3 bg-white text-black rounded-full font-bold"
+                    className="kk-btn-primary px-8 py-3"
                 >
                     Go Home
                 </button>
@@ -85,17 +86,11 @@ export const Planning: React.FC = () => {
 
     return (
         <div className="flex-1 flex flex-col min-h-full bg-transparent relative overflow-hidden">
-            {/* Background Decor */}
-            <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-emerald-500/20 blur-[100px] rounded-full mix-blend-screen animate-blob" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-blue-500/20 blur-[100px] rounded-full mix-blend-screen animate-blob animation-delay-2000" />
-            </div>
-
             <header className="sticky top-0 z-50 flex items-center justify-between px-4 pt-12 pb-2">
-                <button onClick={() => navigate('/')} className="size-10 rounded-full bg-white/10 flex items-center justify-center text-white backdrop-blur-md">
+                <button onClick={() => navigate('/')} className="kk-icon-btn">
                     <span className="material-symbols-outlined">close</span>
                 </button>
-                <div className="text-white/60 text-xs font-bold uppercase tracking-wider backdrop-blur-md px-2 py-1 rounded-full bg-black/10">
+                <div className="kk-chip bg-raised text-muted">
                     {currentIndex + 1} / {allContacts.length}
                 </div>
                 <div className="size-10" />
@@ -104,29 +99,19 @@ export const Planning: React.FC = () => {
             <main className="relative z-10 flex-1 flex flex-col items-center justify-center max-w-md mx-auto w-full px-4 pt-4">
 
                 {/* Contact Card */}
-                <div className="glass-card w-full p-8 rounded-[40px] flex flex-col items-center text-center mb-8 animate-in zoom-in-95 duration-500">
-                    <div className="size-32 rounded-full p-1 bg-gradient-to-br from-white/20 to-white/5 mb-6 shadow-2xl">
-                        <div className="size-full rounded-full overflow-hidden bg-zinc-800">
-                            {currentContact.avatarImage ? (
-                                <img src={currentContact.avatarImage} alt={currentContact.firstName} className="size-full object-cover" />
-                            ) : (
-                                <div className="size-full flex items-center justify-center text-4xl font-bold text-white/50">
-                                    {currentContact.firstName[0]}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                    <h2 className="text-3xl font-black text-white mb-1">
+                <div className="glass-card w-full p-8 rounded-3xl flex flex-col items-center text-center mb-8 animate-in zoom-in-95 duration-500">
+                    <div className="mb-5"><Avatar contact={currentContact} size={104} /></div>
+                    <h2 className="text-3xl font-semibold mb-1">
                         {currentContact.firstName}
                     </h2>
-                    <p className="text-white/50 font-medium text-lg">{currentContact.lastName}</p>
+                    <p className="text-faint text-lg">{currentContact.lastName}</p>
                 </div>
 
                 {/* Interaction Area (Single Screen) */}
                 <div className="w-full space-y-6 pb-20">
                     {/* 1. Category */}
                     <div className="space-y-2">
-                        <h3 className="text-white/60 text-xs font-bold uppercase tracking-widest pl-1">Categories</h3>
+                        <h3 className="kk-eyebrow">Categories</h3>
                         <div className="flex flex-wrap gap-2">
                             {CATEGORIES.map(cat => (
                                 <button
@@ -136,10 +121,10 @@ export const Planning: React.FC = () => {
                                         sounds.play('click');
                                     }}
                                     className={clsx(
-                                        "px-4 py-2 rounded-xl text-sm font-bold transition-all border",
+                                        "px-4 py-2 rounded-full text-sm font-medium transition-all border",
                                         categories.includes(cat.id)
-                                            ? clsx(cat.colorClass, "scale-105 shadow-xl")
-                                            : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"
+                                            ? clsx(cat.colorClass, "ring-2 ring-current ring-offset-1")
+                                            : "bg-white border-hairline text-muted hover:bg-raised"
                                     )}
                                 >
                                     {cat.label}
@@ -150,7 +135,7 @@ export const Planning: React.FC = () => {
 
                     {/* 2. Frequency */}
                     <div className="space-y-2">
-                        <h3 className="text-white/60 text-xs font-bold uppercase tracking-widest pl-1">Frequency</h3>
+                        <h3 className="kk-eyebrow">Frequency</h3>
                         <div className="grid grid-cols-3 gap-2">
                             {FREQUENCIES.map(opt => (
                                 <button
@@ -160,10 +145,10 @@ export const Planning: React.FC = () => {
                                         setSelectedFrequency(opt.value);
                                     }}
                                     className={clsx(
-                                        "h-10 rounded-xl text-xs font-bold transition-all border",
+                                        "h-10 rounded-full text-sm font-medium transition-all border",
                                         selectedFrequency === opt.value
-                                            ? clsx(opt.colorClass, "scale-105 shadow-xl")
-                                            : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"
+                                            ? clsx(opt.colorClass, "ring-2 ring-current ring-offset-1")
+                                            : "bg-white border-hairline text-muted hover:bg-raised"
                                     )}
                                 >
                                     {opt.label}
@@ -174,7 +159,7 @@ export const Planning: React.FC = () => {
 
                     {/* 3. Preferred Day */}
                     <div className="space-y-2">
-                        <h3 className="text-white/60 text-xs font-bold uppercase tracking-widest pl-1">Preferred Day</h3>
+                        <h3 className="kk-eyebrow">Preferred Day</h3>
                         <div className="grid grid-cols-7 gap-1">
                             {DAYS_OF_WEEK.map(day => (
                                 <button
@@ -184,10 +169,10 @@ export const Planning: React.FC = () => {
                                         setSelectedDay(day.value);
                                     }}
                                     className={clsx(
-                                        "h-10 rounded-lg text-[10px] font-bold transition-all border flex items-center justify-center",
+                                        "h-10 rounded-lg text-xs font-semibold transition-all border flex items-center justify-center",
                                         selectedDay === day.value
-                                            ? clsx(day.colorClass, "scale-110 z-10 shadow-xl")
-                                            : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"
+                                            ? clsx(day.colorClass, "ring-2 ring-current ring-offset-1")
+                                            : "bg-white border-hairline text-muted hover:bg-raised"
                                     )}
                                 >
                                     {day.label[0]}
@@ -199,7 +184,7 @@ export const Planning: React.FC = () => {
                     <button
                         onClick={handleSave}
                         disabled={selectedFrequency === null || selectedDay === null || categories.length === 0}
-                        className="w-full h-14 rounded-2xl bg-white text-black font-black text-lg shadow-xl shadow-white/10 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-30 disabled:pointer-events-none mt-4"
+                        className="kk-btn-primary w-full h-14 text-lg disabled:opacity-30 disabled:pointer-events-none mt-4"
                     >
                         Save & Next
                     </button>

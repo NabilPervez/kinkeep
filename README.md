@@ -72,3 +72,19 @@ export default defineConfig([
 ])
 ```
 # kinkeep
+
+
+## v1.1 — Jewel Box redesign (Nov 2026)
+
+- **New look:** light mode only, jewel tones (emerald accent; sapphire, amethyst, topaz, ruby, turquoise, onyx for categories), one font (Outfit), hairlines instead of glass and glows. Follows the Quiet Precision rules from the `web-design-cisco` skill.
+- **Clearer UX:** 4-tab nav (Today · People · Messages · Settings); every screen opens at the top; 360px-safe layouts.
+- **Easier to talk to friends:**
+  - Editable message box before sending, plus "Need an opener?" conversation starters.
+  - Call, Text, WhatsApp, Email and native Share from one dock; copy message; Telegram via the email sheet.
+  - "Note for next time" saved with each check-in, shown as a *Remember* card next time you reach out.
+  - Recent conversation history per person.
+  - Snooze for tomorrow / 3 days / a week.
+  - Favourites (star) pinned at the top of People.
+  - Weekly pulse on Today: due now, reached this week, birthdays soon.
+  - Restore from a JSON backup (Settings).
+- **Fix:** Today's category filter used the pre-v4 `category` field, so filters showed nobody; it now reads `categories[]`.

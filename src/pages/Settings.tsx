@@ -26,6 +26,20 @@ export const Settings: React.FC = () => {
         URL.revokeObjectURL(url);
     };
 
+    const handleRestore = async (file?: File) => {
+        if (!file) return;
+        try {
+            const data = JSON.parse(await file.text());
+            if (!Array.isArray(data.contacts)) throw new Error('bad');
+            if (!confirm(`Restore ${data.contacts.length} contacts and ${data.templates?.length || 0} templates? Matching entries will be updated; nothing is deleted.`)) return;
+            await db.contacts.bulkPut(data.contacts);
+            if (Array.isArray(data.templates)) await db.templates.bulkPut(data.templates);
+            alert('Backup restored.');
+        } catch {
+            alert('That file isn\u2019t a KinKeep backup.');
+        }
+    };
+
     const handleNuke = async () => {
         if (confirm('⚠️ ARE YOU SURE? ⚠️\n\nThis will permanently delete ALL contacts and templates. This action cannot be undone.')) {
             if (confirm('Really really sure? Last chance.')) {
@@ -37,97 +51,64 @@ export const Settings: React.FC = () => {
         }
     };
 
+    const Row: React.FC<{ icon: string; gem: string; title: string; sub: string; onClick?: () => void; danger?: boolean; as?: 'label'; children?: React.ReactNode }> = ({ icon, gem, title, sub, onClick, danger, as, children }) => {
+        const inner = (
+            <>
+                <span className={`size-10 rounded-full flex items-center justify-center shrink-0 bg-gem-${gem}-soft text-gem-${gem}`}>
+                    <span className="material-symbols-outlined text-[20px]">{icon}</span>
+                </span>
+                <span className="flex-1 min-w-0">
+                    <span className={`block font-medium ${danger ? 'text-gem-ruby' : ''}`}>{title}</span>
+                    <span className="block text-sm text-muted">{sub}</span>
+                </span>
+                {!danger && <span className="material-symbols-outlined text-faint">chevron_right</span>}
+                {children}
+            </>
+        );
+        const cls = "kk-row p-4 hover:bg-raised cursor-pointer";
+        return as === 'label' ? <label className={cls}>{inner}</label> : <button onClick={onClick} className={cls}>{inner}</button>;
+    };
+
     return (
-        <div className="flex-1 flex flex-col h-screen bg-transparent">
-            <header className="sticky top-0 z-50 glass-panel border-b-0 pb-2">
-                <div className="flex items-center justify-between px-4 pt-12 pb-2">
-                    <button onClick={() => navigate(-1)} className="flex items-center justify-center size-10 -ml-2 rounded-full text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
-                        <span className="material-symbols-outlined">arrow_back</span>
-                    </button>
-                    <h1 className="text-lg font-bold leading-tight tracking-tight">Settings</h1>
-                    <div className="size-10"></div>
-                </div>
+        <div className="flex-1 flex flex-col min-w-0">
+            <header className="px-4 sm:px-6 pt-10 pb-4">
+                <p className="kk-eyebrow">Settings</p>
+                <h1 className="text-3xl font-semibold mt-1">Your space. <span className="text-faint">Your data.</span></h1>
             </header>
 
-            <main className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-6">
-
-                {/* Tools */}
+            <main className="px-4 sm:px-6 pb-32 space-y-8">
                 <section>
-                    <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3 pl-1">Tools</h2>
-                    <div className="glass-card rounded-xl overflow-hidden">
-                        <button
-                            onClick={() => navigate('/planning')}
-                            className="w-full flex items-center justify-between p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors text-left border-b border-gray-100 dark:border-white/5 last:border-0"
-                        >
-                            <div className="flex items-center gap-3">
-                                <div className="size-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                                    <span className="material-symbols-outlined text-[18px]">calendar_month</span>
-                                </div>
-                                <div>
-                                    <h4 className="font-medium text-sm">Outreach Planner</h4>
-                                    <p className="text-xs text-gray-500">Rapidly schedule your contacts</p>
-                                </div>
-                            </div>
-                            <span className="material-symbols-outlined text-gray-400">chevron_right</span>
-                        </button>
+                    <h2 className="kk-eyebrow mb-2">Tools</h2>
+                    <div className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">
+                        <Row icon="calendar_month" gem="emerald" title="Outreach planner" sub="Schedule everyone in minutes" onClick={() => navigate('/planning')} />
+                        <Row icon="upload_file" gem="sapphire" title="Import contacts" sub="From a CSV or vCard file" onClick={() => navigate('/import')} />
+                        <Row icon="chat_bubble" gem="amethyst" title="Message templates" sub="Write once, personalise forever" onClick={() => navigate('/templates')} />
                     </div>
                 </section>
 
-                {/* Data Management */}
                 <section>
-                    <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3 pl-1">Data Management</h2>
-                    <div className="glass-card rounded-xl overflow-hidden">
-                        <button
-                            onClick={handleExport}
-                            className="w-full flex items-center justify-between p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors text-left border-b border-gray-100 dark:border-white/5 last:border-0"
-                        >
-                            <div className="flex items-center gap-3">
-                                <div className="size-8 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                                    <span className="material-symbols-outlined text-[18px]">download</span>
-                                </div>
-                                <div>
-                                    <h4 className="font-medium text-sm">Export Backup</h4>
-                                    <p className="text-xs text-gray-500">Save your data as JSON</p>
-                                </div>
-                            </div>
-                            <span className="material-symbols-outlined text-gray-400">chevron_right</span>
-                        </button>
+                    <h2 className="kk-eyebrow mb-2">Backup</h2>
+                    <div className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">
+                        <Row icon="download" gem="turquoise" title="Export backup" sub="Save everything as a JSON file" onClick={handleExport} />
+                        <Row icon="restore" gem="topaz" title="Restore backup" sub="Load a KinKeep JSON file" as="label">
+                            <input type="file" accept="application/json,.json" className="sr-only" onChange={e => handleRestore(e.target.files?.[0])} />
+                        </Row>
                     </div>
                 </section>
 
-                {/* Danger Zone */}
                 <section>
-                    <h2 className="text-xs font-bold text-red-500 uppercase tracking-wide mb-3 pl-1">Danger Zone</h2>
-                    <div className="glass-card rounded-xl border-red-100 dark:border-red-900/30 overflow-hidden">
-                        <button
-                            onClick={handleNuke}
-                            className="w-full flex items-center justify-between p-4 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors text-left"
-                        >
-                            <div className="flex items-center gap-3">
-                                <div className="size-8 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center">
-                                    <span className="material-symbols-outlined text-[18px]">delete_forever</span>
-                                </div>
-                                <div>
-                                    <h4 className="font-medium text-sm text-red-600 dark:text-red-400">Delete All Data</h4>
-                                    <p className="text-xs text-gray-500">Reset app to factory state</p>
-                                </div>
-                            </div>
-                        </button>
+                    <h2 className="kk-eyebrow mb-2 text-gem-ruby">Danger zone</h2>
+                    <div className="border border-gem-ruby/20 rounded-2xl overflow-hidden">
+                        <Row icon="delete_forever" gem="ruby" title="Delete all data" sub="Reset the app. Can't be undone." onClick={handleNuke} danger />
                     </div>
                 </section>
 
-                {/* About */}
                 <section className="pt-4 text-center">
-                    <div className="flex items-center justify-center gap-2 mb-2">
-                        <span className="material-symbols-outlined text-primary text-2xl">favorite</span>
-                    </div>
-                    <h3 className="font-bold text-gray-900 dark:text-white">KinKeep</h3>
-                    <p className="text-xs text-gray-500">Version 1.0.0</p>
-                    <p className="text-xs text-gray-400 mt-4 max-w-xs mx-auto">
-                        Designed to help you stay connected with the people who matter most.
-                    </p>
+                    <h3 className="font-semibold">KinKeep</h3>
+                    <p className="text-xs text-faint">Version 1.1.0 · Stored only on this device</p>
+                    <p className="text-sm text-muted mt-3 max-w-[34ch] mx-auto">Designed to help you stay close to the people who matter most.</p>
+                    <a href="/privacy.html" className="text-sm text-gem-emerald mt-2 inline-block">Privacy</a>
                 </section>
-
             </main>
         </div>
     );

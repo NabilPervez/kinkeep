@@ -1,3 +1,9 @@
+export interface Interaction {
+    date: number;             // Unix Timestamp
+    channel: 'sms' | 'whatsapp' | 'email' | 'call' | 'telegram' | 'copy' | 'manual';
+    note?: string;            // What you talked about
+}
+
 export interface Contact {
     id: string;               // UUID
     firstName: string;
@@ -21,6 +27,8 @@ export interface Contact {
     tags: string[];           // ["Family", "Work"]
     preferredDayOfWeek?: number; // 0 = Sunday, 1 = Monday, etc.
     notes?: string;
+    interactions?: Interaction[]; // Chat history (unindexed, newest first)
+    pinned?: boolean;            // Favourites float to the top of Contacts
 
     // Computed fields (not necessarily in DB, but useful)
     score?: number;

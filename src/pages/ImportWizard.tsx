@@ -251,9 +251,9 @@ export const ImportWizard: React.FC = () => {
     };
 
     return (
-        <div className="flex-1 flex flex-col h-screen bg-background-light dark:bg-background-dark">
+        <div className="flex-1 flex flex-col h-screen bg-background-light">
             {/* Header */}
-            <header className="sticky top-0 z-50 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-sm border-b border-gray-200 dark:border-white/5 transition-all">
+            <header className="sticky top-0 z-50 bg-background-light/95 backdrop-blur-sm border-b border-hairline transition-all">
                 {isSearchVisible && step === 2 ? (
                     <div className="flex items-center gap-2 px-4 py-3 animate-in fade-in slide-in-from-top-2">
                         <button
@@ -261,18 +261,18 @@ export const ImportWizard: React.FC = () => {
                                 setIsSearchVisible(false);
                                 setSearchQuery('');
                             }}
-                            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10"
+                            className="p-2 rounded-full hover:bg-gray-100"
                         >
-                            <span className="material-symbols-outlined text-gray-500">arrow_back</span>
+                            <span className="material-symbols-outlined text-muted">arrow_back</span>
                         </button>
-                        <span className="material-symbols-outlined text-gray-400">search</span>
+                        <span className="material-symbols-outlined text-faint">search</span>
                         <input
                             autoFocus
                             type="text"
                             placeholder="Search names..."
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
-                            className="flex-1 bg-transparent border-none focus:ring-0 text-gray-900 dark:text-white placeholder-gray-400 p-0"
+                            className="flex-1 bg-transparent border-none focus:ring-0 text-ink placeholder-gray-400 p-0"
                         />
                     </div>
                 ) : (
@@ -292,14 +292,14 @@ export const ImportWizard: React.FC = () => {
                                 } else {
                                     navigate(-1);
                                 }
-                            }} className="size-10 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-white/10 -ml-2 transition-colors text-gray-900 dark:text-white">
+                            }} className="size-10 flex items-center justify-center rounded-full hover:bg-gray-100 -ml-2 transition-colors text-ink">
                                 <span className="material-symbols-outlined">arrow_back</span>
                             </button>
                         </div>
 
                         {/* Center: Title */}
                         <div className="flex-[2] flex flex-col items-center justify-center">
-                            <h2 className="text-base font-bold leading-tight tracking-tight text-gray-900 dark:text-white whitespace-nowrap">
+                            <h2 className="text-base font-semibold leading-tight tracking-tight text-ink whitespace-nowrap">
                                 {step === 1 ? 'Upload File' : step === 3 ? 'Complete Import' : `Assign: ${currentStage.label}`}
                             </h2>
                             {step === 2 && (
@@ -307,7 +307,7 @@ export const ImportWizard: React.FC = () => {
                                     {STAGES.map((_, idx) => (
                                         <span key={idx} className={clsx(
                                             "h-1.5 w-1.5 rounded-full transition-colors",
-                                            idx === currentStageIndex ? "bg-primary" : idx < currentStageIndex ? "bg-primary/50" : "bg-gray-300 dark:bg-gray-600"
+                                            idx === currentStageIndex ? "bg-primary" : idx < currentStageIndex ? "bg-primary/50" : "bg-gray-300"
                                         )}></span>
                                     ))}
                                 </div>
@@ -323,14 +323,14 @@ export const ImportWizard: React.FC = () => {
                                     {selectedIds.size > 0 ? (
                                         <button
                                             onClick={handleConfirmStage}
-                                            className="px-4 h-9 rounded-full bg-primary text-black font-bold text-sm shadow-sm hover:opacity-90 transition-all active:scale-95"
+                                            className="px-4 h-9 rounded-full bg-primary text-white font-semibold text-sm hover:opacity-90 transition-all active:scale-95"
                                         >
                                             Save
                                         </button>
                                     ) : (
                                         <button
                                             onClick={handleNextSkipping}
-                                            className="px-3 h-9 rounded-full text-gray-500 font-medium text-sm hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                                            className="px-3 h-9 rounded-full text-muted font-medium text-sm hover:bg-gray-100 transition-colors"
                                         >
                                             Skip
                                         </button>
@@ -343,30 +343,30 @@ export const ImportWizard: React.FC = () => {
 
                 {/* Sticky Sub-header for Step 2 */}
                 {step === 2 && !isSearchVisible && (
-                    <div className="px-4 pb-3 pt-1 border-t border-gray-100 dark:border-white/5 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-sm">
+                    <div className="px-4 pb-3 pt-1 border-t border-hairline bg-background-light/95 backdrop-blur-sm">
                         <div className="text-center mb-2">
-                            <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 px-4">{currentStage.description}</p>
+                            <p className="text-xs text-muted line-clamp-1 px-4">{currentStage.description}</p>
                         </div>
                         <div className="flex justify-between items-center">
                             <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center px-2 py-0.5 bg-gray-100 dark:bg-white/5 rounded text-[10px] font-bold text-gray-500 uppercase tracking-wide">
+                                <span className="inline-flex items-center px-2 py-0.5 bg-gray-100 rounded text-xs font-semibold text-muted">
                                     {remainingContacts.length} Left
                                 </span>
                                 <button
                                     onClick={() => setIsSearchVisible(true)}
-                                    className="size-7 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 transition-colors"
+                                    className="size-7 flex items-center justify-center rounded-full hover:bg-gray-100 text-muted transition-colors"
                                     title="Search"
                                 >
                                     <span className="material-symbols-outlined text-[18px]">search</span>
                                 </button>
                             </div>
-                            <label className="flex items-center gap-2 text-sm text-primary font-bold cursor-pointer" onClick={toggleAll}>
+                            <label className="flex items-center gap-2 text-sm text-primary font-semibold cursor-pointer" onClick={toggleAll}>
                                 <div className={clsx("size-5 border-2 rounded flex items-center justify-center transition-all",
                                     selectedIds.size === remainingContacts.length && remainingContacts.length > 0
-                                        ? "bg-primary border-primary text-black"
-                                        : "border-gray-300 dark:border-gray-600"
+                                        ? "bg-primary border-primary text-white"
+                                        : "border-gray-300"
                                 )}>
-                                    {selectedIds.size === remainingContacts.length && remainingContacts.length > 0 && <span className="material-symbols-outlined text-[14px] font-bold">check</span>}
+                                    {selectedIds.size === remainingContacts.length && remainingContacts.length > 0 && <span className="material-symbols-outlined text-[14px] font-semibold">check</span>}
                                 </div>
                                 Select All
                             </label>
@@ -380,7 +380,7 @@ export const ImportWizard: React.FC = () => {
                 {step === 1 && (
                     <div className="flex-1 flex flex-col items-center justify-center gap-6">
                         <div
-                            className="size-48 rounded-full bg-surface-light dark:bg-surface-dark border-4 border-dashed border-gray-300 dark:border-white/20 flex flex-col items-center justify-center text-gray-400 dark:text-gray-500 cursor-pointer hover:border-primary transition-colors hover:text-primary"
+                            className="size-48 rounded-full bg-surface-light border-4 border-dashed border-gray-300 flex flex-col items-center justify-center text-faint cursor-pointer hover:border-primary transition-colors hover:text-primary"
                             onClick={() => fileInputRef.current?.click()}
                         >
                             <span className="material-symbols-outlined text-6xl mb-2">upload_file</span>
@@ -394,19 +394,19 @@ export const ImportWizard: React.FC = () => {
                             ref={fileInputRef}
                             onChange={handleFileChange}
                         />
-                        {isParsing && <p className="text-primary font-bold animate-pulse">Parsing file...</p>}
+                        {isParsing && <p className="text-primary font-semibold animate-pulse">Parsing file...</p>}
 
                         {('contacts' in navigator && 'ContactsManager' in window) && (
                             <button
                                 onClick={handleNativeContactPicker}
-                                className="w-full max-w-xs h-14 bg-primary/10 hover:bg-primary/20 text-primary font-bold rounded-xl border-2 border-primary/20 shadow-sm transition-all flex items-center justify-center gap-2"
+                                className="w-full max-w-xs h-14 bg-primary/10 hover:bg-primary/20 text-primary font-semibold rounded-xl border-2 border-primary/20 transition-all flex items-center justify-center gap-2"
                             >
                                 <span className="material-symbols-outlined">contacts</span>
                                 Pick from Phone
                             </button>
                         )}
 
-                        <div className="max-w-xs text-center text-sm text-gray-500 mt-2">
+                        <div className="max-w-xs text-center text-sm text-muted mt-2">
                             <p>Or export your contacts from Google, iCloud, or Outlook as a CSV or vCard file.</p>
                         </div>
                     </div>
@@ -417,7 +417,7 @@ export const ImportWizard: React.FC = () => {
                         {/* List */}
                         <div className="flex-1 overflow-y-auto no-scrollbar space-y-2 pb-10">
                             {remainingContacts.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center h-40 text-gray-400">
+                                <div className="flex flex-col items-center justify-center h-40 text-faint">
                                     <span className="material-symbols-outlined text-4xl mb-2">done_all</span>
                                     <p>{searchQuery ? 'No contacts match search' : 'No remaining contacts to assign!'}</p>
                                 </div>
@@ -429,25 +429,25 @@ export const ImportWizard: React.FC = () => {
                                             toggleSelection(contact.id);
                                         }}
                                         className={clsx(
-                                            "group flex items-center gap-3 p-3 bg-surface-light dark:bg-surface-dark rounded-xl border shadow-sm transition-all cursor-pointer",
-                                            selectedIds.has(contact.id) ? "border-primary/50 bg-primary/5" : "border-gray-100 dark:border-white/5 opacity-80 hover:opacity-100"
+                                            "group flex items-center gap-3 p-3 bg-surface-light rounded-xl border transition-all cursor-pointer",
+                                            selectedIds.has(contact.id) ? "border-primary/50 bg-primary/5" : "border-hairline opacity-80 hover:opacity-100"
                                         )}>
                                         <div className="relative shrink-0">
-                                            <div className="flex items-center justify-center rounded-full size-12 bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-300 font-bold text-lg">
+                                            <div className="flex items-center justify-center rounded-full size-12 bg-gray-200 text-muted font-semibold text-lg">
                                                 {contact.firstName[0]}
                                             </div>
                                         </div>
                                         <div className="flex flex-col flex-1 min-w-0">
-                                            <h4 className="text-base font-bold truncate text-gray-900 dark:text-white">{contact.firstName} {contact.lastName}</h4>
-                                            <p className="text-gray-500 text-xs truncate">{contact.phoneNumber || contact.email || 'No Contact Info'}</p>
+                                            <h4 className="text-base font-semibold truncate text-ink">{contact.firstName} {contact.lastName}</h4>
+                                            <p className="text-muted text-xs truncate">{contact.phoneNumber || contact.email || 'No Contact Info'}</p>
                                         </div>
                                         <div className="shrink-0 pr-1">
                                             <div className={clsx("size-6 rounded-full border-2 flex items-center justify-center transition-colors",
                                                 selectedIds.has(contact.id)
-                                                    ? "bg-primary border-primary text-black"
-                                                    : "border-gray-300 dark:border-gray-600 bg-transparent"
+                                                    ? "bg-primary border-primary text-white"
+                                                    : "border-gray-300 bg-transparent"
                                             )}>
-                                                {selectedIds.has(contact.id) && <span className="material-symbols-outlined text-[16px] font-bold">check</span>}
+                                                {selectedIds.has(contact.id) && <span className="material-symbols-outlined text-[16px] font-semibold">check</span>}
                                             </div>
                                         </div>
                                     </label>
@@ -463,29 +463,29 @@ export const ImportWizard: React.FC = () => {
                             <span className="material-symbols-outlined text-5xl">check_circle</span>
                         </div>
                         <div>
-                            <h2 className="text-2xl font-bold mb-2">All Set!</h2>
-                            <p className="text-gray-500">You have categorized {finalImportList.length} contacts.</p>
+                            <h2 className="text-2xl font-semibold mb-2">All Set!</h2>
+                            <p className="text-muted">You have categorized {finalImportList.length} contacts.</p>
                             {remainingContacts.length > 0 && (
                                 <p className="text-red-400 text-sm mt-2">
                                     ({remainingContacts.length} contacts were not assigned and will be skipped)
                                 </p>
                             )}
                         </div>
-                        <div className="w-full max-w-sm bg-surface-light dark:bg-surface-dark rounded-xl p-4 text-left space-y-2 border border-white/5">
+                        <div className="w-full max-w-sm bg-surface-light rounded-xl p-4 text-left space-y-2 border border-hairline">
                             {STAGES.map(stage => {
                                 const count = finalImportList.filter(c => c.frequencyDays === stage.days).length;
                                 if (count === 0) return null;
                                 return (
                                     <div key={stage.label} className="flex justify-between text-sm">
-                                        <span className="text-gray-400">{stage.label}</span>
-                                        <span className="font-bold">{count}</span>
+                                        <span className="text-faint">{stage.label}</span>
+                                        <span className="font-semibold">{count}</span>
                                     </div>
                                 );
                             })}
                         </div>
                         <button
                             onClick={finalizeImport}
-                            className="w-full max-w-sm h-14 bg-primary hover:bg-primary/90 text-black font-bold rounded-xl shadow-lg transition-all flex items-center justify-center gap-2"
+                            className="w-full max-w-sm h-14 bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl transition-all flex items-center justify-center gap-2"
                         >
                             Import Contacts
                             <span className="material-symbols-outlined">download_done</span>

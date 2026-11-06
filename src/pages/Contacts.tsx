@@ -8,6 +8,8 @@ import { sounds } from '../utils/sounds';
 import Papa from 'papaparse';
 import clsx from 'clsx';
 import { CATEGORIES, FREQUENCIES, DAYS_OF_WEEK } from '../constants';
+import { Avatar } from '../components/Avatar';
+import { formatDistanceToNowStrict } from 'date-fns';
 
 export const Contacts: React.FC = () => {
     const navigate = useNavigate();
@@ -100,7 +102,7 @@ export const Contacts: React.FC = () => {
         const freq = FREQUENCIES.find(f => f.value === days);
         return {
             label: freq?.label ?? 'Unknown',
-            color: freq?.colorClass ?? 'bg-neutral-950/60 text-neutral-400 border border-neutral-700/30 backdrop-blur-md'
+            color: freq?.colorClass ?? 'bg-raised text-muted'
         };
     };
 
@@ -109,21 +111,15 @@ export const Contacts: React.FC = () => {
         const dayObj = DAYS_OF_WEEK.find(d => d.value === day);
         return {
             label: dayObj?.label ?? '?',
-            color: dayObj?.colorClass ?? 'bg-neutral-950/60 text-neutral-400 border border-neutral-700/30 backdrop-blur-md'
+            color: dayObj?.colorClass ?? 'bg-raised text-muted'
         };
     };
 
     const getCategoryStyle = (catId?: string) => {
         const cat = CATEGORIES.find(c => c.id === catId);
-        return cat?.colorClass ?? 'bg-neutral-950/60 text-neutral-400 border border-neutral-700/30 backdrop-blur-md';
+        return cat?.colorClass ?? 'bg-raised text-muted';
     };
 
-    const getCategoryBadgeColor = (cats?: string[]) => {
-        // Use first category color or fallback
-        if (!cats || cats.length === 0) return 'bg-neutral-500';
-        const cat = CATEGORIES.find(c => c.id === cats[0]);
-        return cat?.badgeColor ?? 'bg-neutral-500';
-    };
 
     const handleExport = (type: 'csv' | 'vcf') => {
         if (type === 'csv') handleExportCSV();
@@ -131,196 +127,123 @@ export const Contacts: React.FC = () => {
         setShowExportMenu(false);
     };
 
-    return (
-        <div className="flex-1 flex flex-col h-screen bg-transparent relative">
-            <header className="sticky top-0 z-40 glass-panel border-b-0 pb-2">
-                <div className="flex items-center justify-between px-4 pt-12 pb-2">
-                    <h1 className="text-2xl font-black leading-tight tracking-tight text-white">Contacts</h1>
-                    <div className="flex gap-2 relative">
-                        {/* Export Button with Dropdown */}
-                        <div className="relative">
-                            <button
-                                onClick={() => setShowExportMenu(!showExportMenu)}
-                                className="flex items-center justify-center size-10 rounded-full glass-input hover:bg-white/20 text-white transition-all active:scale-95 shadow-sm"
-                            >
-                                <span className="material-symbols-outlined font-bold">download</span>
-                            </button>
+    const pinned = filteredContacts.filter(c => c.pinned);
+    const togglePin = (c: Contact) => { db.contacts.update(c.id, { pinned: !c.pinned }); sounds.play('pop'); };
+    const selectCls = "px-3 py-2 rounded-full glass-input text-sm font-medium text-muted outline-none shrink-0";
 
+    const renderRow = (contact: Contact) => {
+        const freq = getFrequencyLabel(contact.frequencyDays);
+        const dayInfo = getDayLabel(contact.preferredDayOfWeek);
+        const displayCats: string[] = contact.categories || (contact.category ? [contact.category] : []);
+        return (
+            <li key={contact.id} className="flex items-center gap-2 p-3 hover:bg-raised transition-colors">
+                <button className="flex items-center gap-3 flex-1 min-w-0 text-left" onClick={() => { sounds.play('click'); setSelectedContactId(contact.id); }}>
+                    <Avatar contact={contact} size={44} />
+                    <div className="flex flex-col min-w-0 gap-1">
+                        <span className="font-medium truncate">{contact.firstName} {contact.lastName}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {displayCats.slice(0, 2).map(catId => (
+                                <span key={catId} className={clsx("kk-chip", getCategoryStyle(catId))}>{CATEGORIES.find(c => c.id === catId)?.label || 'Other'}</span>
+                            ))}
+                            {displayCats.length > 2 && <span className="kk-chip bg-raised text-muted">+{displayCats.length - 2}</span>}
+                            <span className={clsx("kk-chip", freq.color)}>{freq.label}</span>
+                            {dayInfo && <span className={clsx("kk-chip", dayInfo.color)}>{dayInfo.label}</span>}
+                        </div>
+                        <span className="text-xs text-faint">Last talked {formatDistanceToNowStrict(contact.lastContacted)} ago</span>
+                    </div>
+                </button>
+                <button onClick={() => togglePin(contact)} className="size-9 flex items-center justify-center rounded-full hover:bg-white" aria-label={contact.pinned ? 'Unpin' : 'Pin to favourites'}>
+                    <span className={clsx("material-symbols-outlined text-[20px]", contact.pinned ? "text-gem-topaz" : "text-faint")} style={{ fontVariationSettings: contact.pinned ? "'FILL' 1" : undefined }}>star</span>
+                </button>
+                {contact.isSystem ? (
+                    <span className="size-9 flex items-center justify-center text-faint" title="System contact"><span className="material-symbols-outlined text-[18px]">lock</span></span>
+                ) : (
+                    <button onClick={() => { sounds.play('click'); navigate(`/add-contact/${contact.id}`); }} className="size-9 flex items-center justify-center rounded-full text-faint hover:text-ink hover:bg-white" aria-label="Edit">
+                        <span className="material-symbols-outlined text-[18px]">edit</span>
+                    </button>
+                )}
+            </li>
+        );
+    };
+
+    return (
+        <div className="flex-1 flex flex-col min-w-0 relative">
+            <header className="px-4 sm:px-6 pt-10 pb-3">
+                <div className="flex items-end justify-between gap-3">
+                    <div>
+                        <p className="kk-eyebrow">{contacts.length} people</p>
+                        <h1 className="text-3xl font-semibold mt-1">Your circle.</h1>
+                    </div>
+                    <div className="flex gap-2 relative">
+                        <div className="relative">
+                            <button onClick={() => setShowExportMenu(!showExportMenu)} className="kk-icon-btn" aria-label="Export">
+                                <span className="material-symbols-outlined text-[20px]">download</span>
+                            </button>
                             {showExportMenu && (
-                                <div className="absolute top-full right-0 mt-2 w-32 glass-panel rounded-xl shadow-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-200">
-                                    <button
-                                        onClick={() => handleExport('csv')}
-                                        className="w-full px-4 py-3 text-left text-sm font-bold text-gray-200 hover:bg-white/10 flex items-center gap-2"
-                                    >
-                                        <span className="material-symbols-outlined text-[18px]">csv</span> CSV
-                                    </button>
-                                    <div className="h-px bg-white/10"></div>
-                                    <button
-                                        onClick={() => handleExport('vcf')}
-                                        className="w-full px-4 py-3 text-left text-sm font-bold text-gray-200 hover:bg-white/10 flex items-center gap-2"
-                                    >
-                                        <span className="material-symbols-outlined text-[18px]">contact_page</span> VCF
-                                    </button>
-                                </div>
+                                <>
+                                    <div className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
+                                    <div className="absolute top-full right-0 mt-2 w-36 bg-white border border-hairline rounded-2xl shadow-lift overflow-hidden z-50">
+                                        <button onClick={() => handleExport('csv')} className="kk-row px-4 py-3 text-sm font-medium hover:bg-raised"><span className="material-symbols-outlined text-[18px]">csv</span> CSV</button>
+                                        <button onClick={() => handleExport('vcf')} className="kk-row px-4 py-3 text-sm font-medium hover:bg-raised border-t border-hairline"><span className="material-symbols-outlined text-[18px]">contact_page</span> VCF</button>
+                                    </div>
+                                </>
                             )}
                         </div>
-
-                        {/* Back overlay to close menu */}
-                        {showExportMenu && (
-                            <div className="fixed inset-0 z-40 bg-transparent" onClick={() => setShowExportMenu(false)}></div>
-                        )}
-
-                        <Link to="/planning" className="flex items-center justify-center size-10 rounded-full glass-input hover:bg-white/20 text-white transition-all active:scale-95 shadow-sm" title="Planning Mode">
-                            <span className="material-symbols-outlined font-bold">calendar_month</span>
-                        </Link>
-
-                        <Link to="/import" className="flex items-center justify-center size-10 rounded-full glass-input hover:bg-white/20 text-white transition-all active:scale-95 shadow-sm">
-                            <span className="material-symbols-outlined font-bold">upload_file</span>
-                        </Link>
-                    </div>
-                </div>
-
-                {/* Search & Filter Bar */}
-                <div className="px-4 pb-2 space-y-2">
-                    <div className="relative">
-                        <span className="material-symbols-outlined absolute left-3 top-2.5 text-white/50">search</span>
-                        <input
-                            type="text"
-                            placeholder="Search contacts..."
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input focus:ring-0 text-white text-sm font-medium transition-all placeholder:text-white/40"
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                        />
-                    </div>
-                    {/* Filters */}
-                    <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                        <select
-                            value={filterCategory}
-                            onChange={e => setFilterCategory(e.target.value)}
-                            className="px-3 py-1.5 rounded-lg glass-input text-xs font-bold text-white/80 whitespace-nowrap bg-black/50 border-none outline-none"
-                        >
-                            {categoryOptions.map(o => <option key={o.val} value={o.val} className="text-white bg-neutral-900">{o.label}</option>)}
-                        </select>
-                        <select
-                            value={filterFrequency}
-                            onChange={e => setFilterFrequency(e.target.value)}
-                            className="px-3 py-1.5 rounded-lg glass-input text-xs font-bold text-white/80 whitespace-nowrap bg-black/50 border-none outline-none"
-                        >
-                            {frequencyOptions.map(o => <option key={o.val} value={o.val} className="text-white bg-neutral-900">{o.label}</option>)}
-                        </select>
+                        <Link to="/planning" className="kk-icon-btn" aria-label="Outreach planner"><span className="material-symbols-outlined text-[20px]">calendar_month</span></Link>
+                        <Link to="/import" className="kk-icon-btn" aria-label="Import"><span className="material-symbols-outlined text-[20px]">upload_file</span></Link>
                     </div>
                 </div>
             </header>
 
-            <main className="flex-1 overflow-y-auto no-scrollbar pb-32 px-4">
+            <div className="sticky top-0 z-30 glass-panel border-b border-hairline px-4 sm:px-6 py-3 space-y-2">
+                <div className="relative">
+                    <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-faint text-[20px]">search</span>
+                    <input type="search" placeholder="Search people" className="w-full pl-11 pr-4 py-2.5 rounded-full glass-input text-base" value={search} onChange={e => setSearch(e.target.value)} />
+                </div>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar">
+                    <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} className={selectCls} aria-label="Category">
+                        {categoryOptions.map(o => <option key={o.val} value={o.val}>{o.label}</option>)}
+                    </select>
+                    <select value={filterFrequency} onChange={e => setFilterFrequency(e.target.value)} className={selectCls} aria-label="Schedule">
+                        {frequencyOptions.map(o => <option key={o.val} value={o.val}>{o.label}</option>)}
+                    </select>
+                </div>
+            </div>
+
+            <main className="pb-36 px-4 sm:px-6 pt-4">
                 {filteredContacts.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-64 opacity-50">
-                        <span className="material-symbols-outlined text-4xl mb-2 text-gray-400">person_off</span>
-                        <p className="text-gray-500 font-medium">No contacts found</p>
+                    <div className="text-center py-16">
+                        <span className="material-symbols-outlined text-[40px] text-faint">person_search</span>
+                        <p className="text-muted mt-2">No one matches that.</p>
                     </div>
                 ) : (
-                    <div className="space-y-6 pt-4">
+                    <div className="space-y-6">
+                        {pinned.length > 0 && !search && (
+                            <section>
+                                <h3 className="kk-eyebrow mb-2 text-gem-topaz">Favourites</h3>
+                                <ul className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">{pinned.map(renderRow)}</ul>
+                            </section>
+                        )}
                         {sortedLetters.map(letter => (
-                            <div key={letter} className="relative">
-                                <h3 className="sticky top-0 glass-panel px-2 py-1 text-xs font-bold text-gray-500 uppercase z-10 w-full mb-2 rounded-lg">
-                                    {letter}
-                                </h3>
-                                <div className="space-y-2">
-                                    {groupedContacts[letter].map(contact => {
-                                        const freq = getFrequencyLabel(contact.frequencyDays);
-                                        const dayInfo = getDayLabel(contact.preferredDayOfWeek);
-                                        // @ts-ignore
-                                        const displayCats = contact.categories || (contact.category ? [contact.category] : []);
-
-                                        return (
-                                            <div key={contact.id} className="group flex items-center justify-between p-3 rounded-2xl glass-card active:scale-[0.99] transition-all hover:shadow-md">
-                                                <div className="flex items-center gap-3 flex-1 min-w-0" onClick={() => setSelectedContactId(contact.id)}>
-                                                    <div className={clsx(
-                                                        "flex items-center justify-center rounded-full size-12 font-bold text-lg shrink-0 text-white",
-                                                        getCategoryBadgeColor(displayCats)
-                                                    )}>
-                                                        {contact.firstName[0]}
-                                                    </div>
-                                                    <div className="flex flex-col min-w-0 gap-1.5">
-                                                        <h4 className="font-bold text-base truncate leading-none pt-0.5">{contact.firstName} {contact.lastName}</h4>
-                                                        <div className="flex flex-wrap items-center gap-1.5">
-                                                            {/* Category Labels */}
-                                                            {displayCats.slice(0, 3).map((catId: string) => (
-                                                                <span key={catId} className={clsx("text-[10px] uppercase font-bold px-1.5 py-0.5 rounded", getCategoryStyle(catId))}>
-                                                                    {CATEGORIES.find(c => c.id === catId)?.label || 'Other'}
-                                                                </span>
-                                                            ))}
-                                                            {displayCats.length > 3 && (
-                                                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-white/50">+{displayCats.length - 3}</span>
-                                                            )}
-
-                                                            {/* Frequency Label */}
-                                                            <span className={clsx("text-[10px] font-bold px-1.5 py-0.5 rounded", freq.color)}>
-                                                                {freq.label}
-                                                            </span>
-                                                            {/* Day Label */}
-                                                            {dayInfo && (
-                                                                <span className={clsx("text-[10px] font-bold px-1.5 py-0.5 rounded", dayInfo.color)}>
-                                                                    {dayInfo.label}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    {contact.isSystem ? (
-                                                        <div className="size-8 flex items-center justify-center rounded-full text-gray-400 opacity-50 cursor-not-allowed" title="System Contact">
-                                                            <span className="material-symbols-outlined text-[18px]">lock</span>
-                                                        </div>
-                                                    ) : (
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                sounds.play('click');
-                                                                navigate(`/add-contact/${contact.id}`);
-                                                            }}
-                                                            className="size-8 flex items-center justify-center rounded-full text-gray-400 hover:text-primary hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-                                                        >
-                                                            <span className="material-symbols-outlined text-[18px]">edit</span>
-                                                        </button>
-                                                    )}
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            sounds.play('pop');
-                                                            setSelectedContactId(contact.id);
-                                                        }}
-                                                        className="size-8 flex items-center justify-center rounded-full text-gray-400 hover:text-primary hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-                                                    >
-                                                        <span className="material-symbols-outlined text-[18px]">send</span>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
+                            <section key={letter}>
+                                <h3 className="kk-eyebrow mb-2">{letter}</h3>
+                                <ul className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">{groupedContacts[letter].map(renderRow)}</ul>
+                            </section>
                         ))}
                     </div>
                 )}
             </main>
 
-            {/* Floating Action Button for Add Contact */}
             <Link
                 to="/add-contact"
                 onClick={() => sounds.play('click')}
-                className="fixed bottom-24 right-6 md:bottom-8 md:right-8 z-50 flex items-center justify-center size-14 rounded-full bg-primary text-white shadow-xl shadow-primary/30 hover:bg-primary/90 transition-all hover:scale-110 active:scale-95"
+                className="fixed bottom-24 right-5 md:bottom-8 md:right-8 z-40 kk-btn-primary h-14 px-5 shadow-lift"
             >
-                <span className="material-symbols-outlined text-[28px]">add</span>
+                <span className="material-symbols-outlined text-[24px]">person_add</span>
+                <span className="text-sm">Add</span>
             </Link>
 
-            {/* Connect Modal for quick detail/action */}
-            {selectedContactId && (
-                <ConnectModal
-                    contactId={selectedContactId}
-                    onClose={() => setSelectedContactId(null)}
-                />
-            )}
+            {selectedContactId && <ConnectModal contactId={selectedContactId} onClose={() => setSelectedContactId(null)} />}
         </div>
     );
 };

@@ -1,9 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import clsx from 'clsx';
+import { formatDistanceToNowStrict, format } from 'date-fns';
 import { getDaysUntilBirthday } from '../utils/sorting';
-import { TEMPLATE_CATEGORIES } from '../constants';
+import { TEMPLATE_CATEGORIES, CONVERSATION_STARTERS, SNOOZE_OPTIONS } from '../constants';
+import { logInteraction, CHANNEL_LABEL } from '../utils/interactions';
+import { Avatar } from './Avatar';
+import { sounds } from '../utils/sounds';
+import type { Interaction } from '../types';
 
 interface ConnectModalProps {
     contactId: string | null;
@@ -11,271 +17,305 @@ interface ConnectModalProps {
 }
 
 export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }) => {
-    // We re-fetch to ensure freshness, but we must manually re-calc computed fields if needed
-    const contactRaw = useLiveQuery(
-        () => (contactId ? db.contacts.get(contactId) : undefined),
-        [contactId]
-    );
-
-    // Compute derived state
+    const navigate = useNavigate();
+    const contactRaw = useLiveQuery(() => (contactId ? db.contacts.get(contactId) : undefined), [contactId]);
     const isBirthdayUpcoming = contactRaw ? getDaysUntilBirthday(contactRaw.birthday) <= 7 : false;
     const contact = contactRaw ? { ...contactRaw, isBirthdayUpcoming } : undefined;
-
     const templates = useLiveQuery(() => db.templates.toArray()) || [];
 
-    // Sort templates logic: Birthday first if birthday.
-    // Sort templates logic: 
-    // 1. Birthday (if upcoming)
-    // 2. Matching Categories (if any)
-    // 3. Others
-    const sortedTemplates = [...templates].sort((a, b) => {
+    // Same ordering as before: birthday first when due, then matching categories.
+    const sortedTemplates = useMemo(() => [...templates].sort((a, b) => {
         if (!contact) return 0;
-
-        // @ts-ignore
         const contactCats = contact.categories || (contact.category ? [contact.category] : []);
-
-        const isBday = contact.isBirthdayUpcoming;
-        const aMatches = contactCats.includes(a.category);
-        const bMatches = contactCats.includes(b.category);
-
-        // Birthday priority override
-        if (isBday) {
+        if (contact.isBirthdayUpcoming) {
             if (a.category === 'birthday' && b.category !== 'birthday') return -1;
             if (a.category !== 'birthday' && b.category === 'birthday') return 1;
         } else {
-            // Deprioritize birthday if not birthday
             if (a.category === 'birthday' && b.category !== 'birthday') return 1;
             if (a.category !== 'birthday' && b.category === 'birthday') return -1;
         }
-
-        // Match contact categories
-        if (aMatches && !bMatches) return -1;
-        if (!aMatches && bMatches) return 1;
-
+        const am = contactCats.includes(a.category), bm = contactCats.includes(b.category);
+        if (am && !bm) return -1;
+        if (!am && bm) return 1;
         return 0;
-    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [templates, contact?.id, contact?.isBirthdayUpcoming]);
 
     const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
-    const [showEmailOptions, setShowEmailOptions] = useState(false);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [templateFilter, setTemplateFilter] = useState<any>('all');
+    const [message, setMessage] = useState('');
+    const [note, setNote] = useState('');
+    const [starterIdx, setStarterIdx] = useState(() => Math.floor(Math.random() * CONVERSATION_STARTERS.length));
+    const [templateFilter, setTemplateFilter] = useState<string>('all');
+    const [sheet, setSheet] = useState<null | 'email' | 'snooze'>(null);
+    const [toast, setToast] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 1800);
+        return () => clearTimeout(t);
+    }, [toast]);
+
+    // Lock page scroll behind the sheet; close on Escape.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose]);
 
     if (!contactId || !contact) return null;
 
+    const personalise = (t: string) => t.split('{NAME}').join(contact.firstName);
     const filteredTemplates = sortedTemplates.filter(t => templateFilter === 'all' || t.category === templateFilter);
+    const usedCats = ['all', ...Array.from(new Set(templates.map(t => t.category)))];
+    const phone = contact.phoneNumber?.replace(/[^0-9+]/g, '') || '';
+    const hasPhone = phone.length > 0;
+    const history = contact.interactions || [];
 
-    const sanitizePhone = (phone: string) => {
-        // Remove all non-digits. If it starts with +, keep it? 
-        // WhatsApp needs country code. If user didn't enter it, we might have issues. 
-        // We assume user stores numbers in international format or local compatible.
-        return phone.replace(/[^0-9+]/g, '');
+    const pickTemplate = (id: string, text: string) => {
+        setSelectedTemplateId(id);
+        setMessage(personalise(text));
+        sounds.play('pop');
     };
 
+    const finish = async (channel: Interaction['channel'], uri?: string) => {
+        await logInteraction(contact.id, channel, note);
+        sounds.play('success');
+        if (uri) window.location.assign(uri);
+        onClose();
+    };
 
-
-    const handleSendVia = (app: 'sms' | 'whatsapp' | 'telegram' | 'email', provider: 'default' | 'gmail' | 'yahoo' = 'default') => {
-        const template = templates.find(t => t.id === selectedTemplateId);
-        const text = template ? template.text.replace('{NAME}', contact.firstName) : '';
-        const cleanPhone = sanitizePhone(contact.phoneNumber);
-
+    const handleSendVia = (app: 'sms' | 'whatsapp' | 'telegram' | 'email' | 'call', provider: 'default' | 'gmail' | 'yahoo' = 'default') => {
+        const text = message;
         let uri = '';
         switch (app) {
             case 'whatsapp':
-                // Check if number has country code? If not, WA might complain.
-                // We pass it raw sans symbols.
-                uri = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+                uri = `https://wa.me/${phone.replace('+', '')}?text=${encodeURIComponent(text)}`;
                 break;
             case 'telegram':
-                // Telegram handling. t.me/+number
-                // Telegram doesn't officially support pre-filling text via web link effortlessly for new chats.
-                // We will copy text to clipboard for them.
-                navigator.clipboard.writeText(text);
-                uri = `https://t.me/${cleanPhone.startsWith('+') ? cleanPhone : '+' + cleanPhone}`;
-                alert('Message text copied to clipboard! (Telegram does not support auto-fill)');
+                navigator.clipboard?.writeText(text);
+                uri = `https://t.me/${phone.startsWith('+') ? phone : '+' + phone}`;
+                alert('Message copied. Paste it in Telegram (it can’t pre-fill).');
                 break;
-            case 'email':
-                // Email handling
-                // eslint-disable-next-line no-case-declarations
-                const subject = "Catching up";
-                if (provider === 'gmail') {
-                    uri = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(contact.email || '')}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-                } else if (provider === 'yahoo') {
-                    uri = `https://compose.mail.yahoo.com/?to=${encodeURIComponent(contact.email || '')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-                } else {
-                    uri = `mailto:${contact.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-                }
-                setShowEmailOptions(false);
+            case 'email': {
+                const subject = 'Catching up';
+                const to = encodeURIComponent(contact.email || '');
+                if (provider === 'gmail') uri = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+                else if (provider === 'yahoo') uri = `https://compose.mail.yahoo.com/?to=${to}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+                else uri = `mailto:${contact.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+                break;
+            }
+            case 'call':
+                uri = `tel:${phone}`;
                 break;
             case 'sms':
             default:
-                // iOS uses & for separator in strict interpretation but ? is widely supported. 
-                // Let's use ? for broad compatibility.
                 uri = `sms:${contact.phoneNumber}?body=${encodeURIComponent(text)}`;
-                break;
         }
+        finish(app, uri);
+    };
 
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        if (app !== 'telegram' && app !== 'email') {
-            // For non-telegram, we rely on the link opening. 
-        }
+    const handleCopy = async () => {
+        try { await navigator.clipboard.writeText(message); setToast('Message copied'); } catch { setToast('Couldn’t copy'); }
+    };
 
-        if (uri) window.location.assign(uri);
+    const handleShare = async () => {
+        if (navigator.share) {
+            try { await navigator.share({ text: message }); await finish('copy'); } catch { /* cancelled */ }
+        } else handleCopy();
+    };
 
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        db.contacts.update(contact.id, { lastContacted: Date.now() });
+    const handleSnooze = (days: number) => {
+        db.contacts.update(contact.id, { snoozedUntil: Date.now() + days * 86400000 });
         onClose();
     };
 
-    const handleSnooze = () => {
-        // Snooze for 3 days
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        db.contacts.update(contact.id, { snoozedUntil: Date.now() + (3 * 24 * 60 * 60 * 1000) });
-        onClose();
+    const nextStarter = () => {
+        const i = (starterIdx + 1) % CONVERSATION_STARTERS.length;
+        setStarterIdx(i);
+        setSelectedTemplateId(null);
+        setMessage(personalise(CONVERSATION_STARTERS[i]));
+        sounds.play('pop');
     };
 
-    const handleMarkDone = () => {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        db.contacts.update(contact.id, { lastContacted: Date.now() });
-        onClose();
-    };
+    const channelBtn = (opts: { icon: string; label: string; onClick: () => void; disabled?: boolean; tone: string }) => (
+        <button
+            onClick={opts.onClick}
+            disabled={opts.disabled}
+            className={clsx("flex flex-col items-center justify-center gap-1 rounded-2xl py-3 px-0.5 min-w-0 text-xs font-medium tracking-tight whitespace-nowrap overflow-hidden transition-transform active:scale-95 disabled:opacity-35 disabled:active:scale-100", opts.tone)}
+        >
+            <span className="material-symbols-outlined text-[22px]">{opts.icon}</span>
+            {opts.label}
+        </button>
+    );
 
     return (
-        <div className="fixed inset-0 z-[1000] bg-background-light dark:bg-background-dark flex flex-col animate-in slide-in-from-bottom-10 fade-in duration-200">
+        <div className="fixed inset-0 z-[1000] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`Reach out to ${contact.firstName}`}>
             {/* Header */}
-            <div className="flex items-center justify-between px-6 pt-12 pb-4 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md z-10 shadow-sm dark:shadow-white/5">
-                <div className="flex items-center gap-4">
-                    <div className="flex items-center justify-center size-12 rounded-2xl bg-gradient-to-br from-primary to-secondary text-white font-bold text-xl shadow-lg shadow-primary/30">
-                        {contact.firstName[0]}
-                    </div>
-                    <div>
-                        <h2 className="text-2xl font-black tracking-tight dark:text-white leading-none mb-1">{contact.firstName} {contact.lastName}</h2>
-                        <div className="flex gap-2">
-                            {isBirthdayUpcoming && <span className="text-[10px] font-bold bg-warning/20 text-warning dark:bg-warning/10 dark:text-warning px-2 py-0.5 rounded-full">🎂 Birthday Soon</span>}
-                            {!isBirthdayUpcoming && contact.snoozedUntil && <span className="text-[10px] font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-400 px-2 py-0.5 rounded-full">Snoozed</span>}
-                        </div>
+            <div className="flex items-center gap-3 px-4 sm:px-6 pt-10 pb-4 border-b border-hairline">
+                <Avatar contact={contact} size={48} />
+                <div className="flex-1 min-w-0">
+                    <h2 className="text-xl font-semibold truncate">{contact.firstName} {contact.lastName}</h2>
+                    <div className="flex gap-2 mt-0.5 flex-wrap">
+                        {isBirthdayUpcoming && <span className="kk-chip bg-gem-ruby-soft text-gem-ruby">🎂 Birthday soon</span>}
+                        {contact.snoozedUntil && contact.snoozedUntil > Date.now() && <span className="kk-chip bg-raised text-muted">Snoozed</span>}
+                        <span className="text-xs text-faint self-center">Last talked {formatDistanceToNowStrict(contact.lastContacted)} ago</span>
                     </div>
                 </div>
-                <button
-                    onClick={onClose}
-                    className="size-10 flex items-center justify-center rounded-full bg-neutral-100 dark:bg-white/5 hover:bg-neutral-200 dark:hover:bg-white/10 text-neutral-500 dark:text-neutral-400 transition-colors"
-                >
+                {!contact.isSystem && (
+                    <button onClick={() => { onClose(); navigate(`/add-contact/${contact.id}`); }} className="kk-icon-btn" aria-label="Edit contact">
+                        <span className="material-symbols-outlined text-[20px]">edit</span>
+                    </button>
+                )}
+                <button onClick={onClose} className="kk-icon-btn" aria-label="Close">
                     <span className="material-symbols-outlined">close</span>
                 </button>
             </div>
 
-            {/* Content - Scrollable Templates */}
-            <div className="flex-1 overflow-y-auto px-4 pt-2 pb-48 space-y-3 no-scrollbar content-scroll-mask">
-                <div className="flex items-center justify-between mb-4 mt-2">
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider ml-1">Select a Message</p>
-                    <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1 max-w-[200px] sm:max-w-none">
-                        {['all', 'islamic', 'friends', 'colleagues', 'network'].map(cat => (
-                            <button
-                                key={cat}
-                                onClick={() => setTemplateFilter(cat)}
-                                className={clsx(
-                                    "px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide border transition-all whitespace-nowrap",
-                                    templateFilter === cat
-                                        ? "bg-primary text-white border-primary"
-                                        : "bg-transparent border-neutral-200 dark:border-white/10 text-neutral-400 dark:text-neutral-500 hover:border-primary/50"
-                                )}
-                            >
-                                {cat}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {filteredTemplates.map(t => (
-                    <button
-                        key={t.id}
-                        onClick={() => {
-                            setSelectedTemplateId(t.id);
-                        }}
-                        className={clsx(
-                            "w-full text-left p-5 rounded-2xl border transition-all duration-300 relative overflow-hidden group",
-                            selectedTemplateId === t.id
-                                ? "border-primary/50 relative z-10"
-                                : "bg-surface-light dark:bg-surface-dark border-transparent shadow-sm dark:shadow-neo-dark hover:scale-[1.01]"
-                        )}
-                    >
-                        {selectedTemplateId === t.id && (
-                            <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-secondary/10 dark:from-primary/20 dark:to-secondary/20 z-0" />
-                        )}
-                        <div className="relative z-10">
-                            <div className="flex items-center justify-between mb-2">
-                                {(() => {
-                                    const catObj = TEMPLATE_CATEGORIES.find(cat => cat.id === t.category) || TEMPLATE_CATEGORIES.find(cat => cat.id === 'other');
-                                    return (
-                                        <span className={clsx(
-                                            "text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-md",
-                                            catObj?.colorClass
-                                        )}>
-                                            {t.category}
-                                        </span>
-                                    );
-                                })()}
-                                {selectedTemplateId === t.id && (
-                                    <span className="material-symbols-outlined text-primary text-xl animate-in zoom-in spin-in-180 duration-300">check_circle</span>
-                                )}
-                            </div>
-                            <p className={clsx("text-base leading-relaxed", selectedTemplateId === t.id ? "text-neutral-900 dark:text-white font-semibold" : "text-neutral-600 dark:text-neutral-400 font-medium")}>
-                                {t.text.replace('{NAME}', contact.firstName)}
+            <div className="flex-1 overflow-y-auto no-scrollbar">
+                <div className="max-w-xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-6 pb-72">
+                    {/* Memory jogger */}
+                    {(contact.notes || history.some(h => h.note)) && (
+                        <section className="rounded-2xl bg-gem-topaz-soft border border-gem-topaz/15 p-4">
+                            <p className="text-xs font-medium text-gem-topaz flex items-center gap-1">
+                                <span className="material-symbols-outlined text-[16px]">lightbulb</span> Remember
                             </p>
-                        </div>
-                    </button>
-                ))}
+                            {history.find(h => h.note) && <p className="text-sm mt-1"><span className="text-muted">Last time: </span>{history.find(h => h.note)!.note}</p>}
+                            {contact.notes && <p className="text-sm mt-1 text-muted">{contact.notes}</p>}
+                        </section>
+                    )}
 
-                {filteredTemplates.length === 0 && (
-                    <p className="text-center text-neutral-400 text-sm py-10">No templates found for this category.</p>
-                )}
-            </div>
-
-            {/* Bottom Actions - Lifted Higher */}
-            <div className="fixed bottom-0 left-0 right-0 p-6 pb-20 bg-gradient-to-t from-background-light via-background-light to-transparent dark:from-background-dark dark:via-background-dark/95 dark:to-transparent z-50">
-                {/* Preview Interaction */}
-                {selectedTemplateId && (
-                    <div className="text-center mb-3 animate-in slide-in-from-bottom-2 fade-in">
-                        <span className="text-xs font-bold text-neutral-400 uppercase tracking-widest">Send via</span>
-                    </div>
-                )}
-
-                <div className="grid grid-cols-[auto_1fr] gap-4 max-w-md mx-auto">
-                    <button onClick={handleSnooze} className="size-[58px] flex items-center justify-center rounded-2xl bg-white dark:bg-[#252836] text-neutral-700 dark:text-neutral-300 font-bold hover:bg-neutral-50 dark:hover:bg-white/5 transition-all shadow-sm dark:shadow-neo-dark active:scale-95" title="Snooze">
-                        <span className="material-symbols-outlined text-[28px]">snooze</span>
-                    </button>
-                    {selectedTemplateId ? (
-                        <div className="flex gap-2 min-w-0">
-                            <button onClick={() => handleSendVia('sms')} className="flex-1 flex items-center justify-center rounded-2xl bg-neutral-900 dark:bg-white text-white dark:text-black hover:scale-105 transition-all font-bold group shadow-lg active:scale-95" title="SMS">
-                                <span className="material-symbols-outlined text-[24px]">sms</span>
-                            </button>
-                            <button onClick={() => handleSendVia('whatsapp')} className="flex-1 flex items-center justify-center rounded-2xl bg-[#25D366] text-white hover:scale-105 transition-all font-bold group shadow-lg active:scale-95" title="WhatsApp">
-                                <span className="material-symbols-outlined text-[24px]">chat</span>
-                            </button>
-                            <button onClick={() => setShowEmailOptions(true)} className="flex-1 flex items-center justify-center rounded-2xl bg-secondary-500 text-white hover:scale-105 transition-all font-bold group shadow-lg active:scale-95" title="Email">
-                                <span className="material-symbols-outlined text-[24px]">mail</span>
+                    {/* Message composer */}
+                    <section>
+                        <div className="flex items-center justify-between mb-2">
+                            <label htmlFor="kk-msg" className="kk-eyebrow">Your message</label>
+                            <button onClick={nextStarter} className="kk-chip bg-gem-amethyst-soft text-gem-amethyst py-1 hover:bg-gem-amethyst/15">
+                                <span className="material-symbols-outlined text-[16px]">shuffle</span> Need an opener?
                             </button>
                         </div>
-                    ) : (
-                        <button onClick={handleMarkDone} className="flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl bg-success text-white font-bold hover:bg-success/90 transition-all shadow-lg shadow-success/30 active:scale-95">
-                            <span className="material-symbols-outlined text-[22px]">check</span>
-                            Mark Done
-                        </button>
+                        <textarea
+                            id="kk-msg"
+                            value={message}
+                            onChange={e => { setMessage(e.target.value); setSelectedTemplateId(null); }}
+                            placeholder={`Write to ${contact.firstName}, pick a template, or tap “Need an opener?”`}
+                            rows={4}
+                            className="w-full rounded-2xl glass-input p-4 text-base leading-relaxed resize-none"
+                        />
+                    </section>
+
+                    {/* Templates */}
+                    <section>
+                        <div className="flex items-center justify-between gap-3 mb-2">
+                            <p className="kk-eyebrow shrink-0">Templates</p>
+                            <div className="flex gap-1.5 overflow-x-auto no-scrollbar min-w-0">
+                                {usedCats.map(cat => (
+                                    <button
+                                        key={cat}
+                                        onClick={() => setTemplateFilter(cat)}
+                                        className={clsx("kk-chip border capitalize shrink-0", templateFilter === cat ? "bg-ink text-white border-ink" : "bg-white text-muted border-hairline")}
+                                    >{cat}</button>
+                                ))}
+                            </div>
+                        </div>
+                        {filteredTemplates.length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-hairline p-5 text-center">
+                                <p className="text-sm text-muted">No templates yet.</p>
+                                <button onClick={() => { onClose(); navigate('/templates'); }} className="text-sm font-medium text-gem-emerald mt-1">Create one</button>
+                            </div>
+                        ) : (
+                            <ul className="flex flex-col gap-2">
+                                {filteredTemplates.map(t => {
+                                    const cat = TEMPLATE_CATEGORIES.find(c => c.id === t.category) || TEMPLATE_CATEGORIES[4];
+                                    const active = selectedTemplateId === t.id;
+                                    return (
+                                        <li key={t.id}>
+                                            <button
+                                                onClick={() => pickTemplate(t.id, t.text)}
+                                                className={clsx("w-full text-left p-4 rounded-2xl border transition-colors", active ? "border-gem-emerald bg-gem-emerald-soft" : "border-hairline hover:bg-raised")}
+                                            >
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <span className={clsx("kk-chip", cat.colorClass)}>{cat.label}</span>
+                                                    {active && <span className="material-symbols-outlined text-gem-emerald text-[20px]">check_circle</span>}
+                                                </div>
+                                                <p className="text-sm text-ink/80 leading-relaxed">{personalise(t.text)}</p>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </section>
+
+                    {/* History */}
+                    {history.length > 0 && (
+                        <section>
+                            <p className="kk-eyebrow mb-2">Recent</p>
+                            <ul className="border border-hairline rounded-2xl divide-y divide-hairline">
+                                {history.slice(0, 5).map((h, i) => (
+                                    <li key={i} className="px-4 py-3 text-sm">
+                                        <div className="flex justify-between gap-2">
+                                            <span className="font-medium">{CHANNEL_LABEL[h.channel]}</span>
+                                            <span className="text-faint text-xs">{format(h.date, 'MMM d')}</span>
+                                        </div>
+                                        {h.note && <p className="text-muted mt-0.5">{h.note}</p>}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
                     )}
                 </div>
+            </div>
 
-                {/* Email Options Modal */}
-                {showEmailOptions && (
-                    <div className="absolute bottom-24 left-6 right-6 p-4 bg-white dark:bg-[#2C2F40] rounded-2xl shadow-xl animate-in slide-in-from-bottom-5 fade-in z-50 border border-gray-100 dark:border-white/5">
-                        <h3 className="text-center font-bold mb-3 dark:text-white">Choose Email App</h3>
-                        <div className="space-y-2">
-                            <button onClick={() => handleSendVia('email', 'default')} className="w-full py-3 rounded-xl bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 font-bold text-sm">Default App</button>
-                            <button onClick={() => handleSendVia('email', 'gmail')} className="w-full py-3 rounded-xl bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 font-bold text-sm text-red-500">Gmail</button>
-                            <button onClick={() => handleSendVia('email', 'yahoo')} className="w-full py-3 rounded-xl bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 font-bold text-sm text-purple-500">Yahoo</button>
-                            <button onClick={() => setShowEmailOptions(false)} className="w-full py-2 text-xs text-gray-400 font-medium">Cancel</button>
-                        </div>
+            {/* Action dock */}
+            <div className="fixed bottom-0 inset-x-0 z-50 bg-white border-t border-hairline pb-safe">
+                <div className="max-w-xl mx-auto px-4 sm:px-6 pt-3 pb-4 flex flex-col gap-3">
+                    <input
+                        value={note}
+                        onChange={e => setNote(e.target.value)}
+                        placeholder="Note for next time (optional): new job, trip, kids…"
+                        className="w-full rounded-full glass-input px-4 py-2.5 text-sm"
+                        aria-label="Note for next time"
+                    />
+                    <div className="grid grid-cols-5 gap-2">
+                        {channelBtn({ icon: 'sms', label: 'Text', onClick: () => handleSendVia('sms'), disabled: !hasPhone, tone: 'bg-gem-sapphire text-white' })}
+                        {channelBtn({ icon: 'chat', label: 'WhatsApp', onClick: () => handleSendVia('whatsapp'), disabled: !hasPhone, tone: 'bg-gem-emerald text-white' })}
+                        {channelBtn({ icon: 'call', label: 'Call', onClick: () => handleSendVia('call'), disabled: !hasPhone, tone: 'bg-gem-amethyst text-white' })}
+                        {channelBtn({ icon: 'mail', label: 'Email', onClick: () => setSheet('email'), tone: 'bg-gem-turquoise text-white' })}
+                        {channelBtn({ icon: 'ios_share', label: 'Share', onClick: handleShare, disabled: !message, tone: 'bg-raised text-ink border border-hairline' })}
                     </div>
+                    <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                        <button onClick={() => setSheet('snooze')} className="kk-btn-ghost py-2.5 text-sm"><span className="material-symbols-outlined text-[18px]">snooze</span>Snooze</button>
+                        <button onClick={() => finish('manual')} className="kk-btn-ghost py-2.5 text-sm text-gem-emerald"><span className="material-symbols-outlined text-[18px]">check</span>Mark done</button>
+                        <button onClick={handleCopy} disabled={!message} className="kk-icon-btn disabled:opacity-35" aria-label="Copy message"><span className="material-symbols-outlined text-[18px]">content_copy</span></button>
+                    </div>
+                </div>
+
+                {sheet && (
+                    <>
+                        <div className="fixed inset-0 bg-ink/20 z-40" onClick={() => setSheet(null)} />
+                        <div className="absolute bottom-full mb-2 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-96 z-50 bg-white rounded-2xl border border-hairline shadow-lift p-3">
+                            <p className="text-sm font-medium text-center py-1 mb-1">{sheet === 'email' ? 'Send email with' : 'Remind me again'}</p>
+                            {sheet === 'email' ? (
+                                <div className="flex flex-col gap-1">
+                                    {([['default', 'Default mail app'], ['gmail', 'Gmail'], ['yahoo', 'Yahoo Mail']] as const).map(([p, l]) => (
+                                        <button key={p} onClick={() => handleSendVia('email', p)} className="kk-row rounded-xl px-3 py-3 hover:bg-raised text-sm font-medium">{l}</button>
+                                    ))}
+                                    {hasPhone && <button onClick={() => handleSendVia('telegram')} className="kk-row rounded-xl px-3 py-3 hover:bg-raised text-sm font-medium">Telegram instead</button>}
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-3 gap-2">
+                                    {SNOOZE_OPTIONS.map(o => (
+                                        <button key={o.days} onClick={() => handleSnooze(o.days)} className="kk-btn-ghost py-3 text-sm">{o.label}</button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </>
                 )}
             </div>
+
+            {toast && (
+                <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[1100] bg-ink text-white text-sm rounded-full px-4 py-2" role="status">{toast}</div>
+            )}
         </div>
     );
 };

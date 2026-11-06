@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import { sounds } from '../utils/sounds';
@@ -7,78 +7,84 @@ interface LayoutProps {
     children: React.ReactNode;
 }
 
+const navItems = [
+    { path: '/', label: 'Today', icon: 'favorite' },
+    { path: '/contacts', label: 'People', icon: 'group' },
+    { path: '/templates', label: 'Messages', icon: 'chat_bubble' },
+    { path: '/settings', label: 'Settings', icon: 'tune' },
+];
+
+export const Logo: React.FC<{ size?: number }> = ({ size = 32 }) => (
+    <div
+        className="flex items-center justify-center rounded-xl text-white shrink-0"
+        style={{ width: size, height: size, background: 'linear-gradient(135deg,#0E7A55,#1F4FB8 60%,#6B3FA0)' }}
+    >
+        <span className="material-symbols-outlined" style={{ fontSize: size * 0.6 }}>favorite</span>
+    </div>
+);
+
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
     const location = useLocation();
+    const scrollRef = useRef<HTMLDivElement>(null);
 
-    const navItems = [
-        { path: '/', label: 'Home', icon: 'favorite' },
-        { path: '/contacts', label: 'Contacts', icon: 'people' },
-        { path: '/templates', label: 'Templates', icon: 'edit_note' },
-    ];
+    // Nabil, 2026-11-05 (Cisco rule): every screen opens at the top.
+    useEffect(() => {
+        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    }, []);
+    useEffect(() => {
+        window.scrollTo(0, 0);
+        scrollRef.current?.scrollTo(0, 0);
+        scrollRef.current?.querySelectorAll('main').forEach(m => m.scrollTo(0, 0));
+    }, [location.pathname]);
+
+    const isActive = (path: string) =>
+        path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
 
     return (
-        <div className="h-[100dvh] w-full flex flex-col md:flex-row max-w-lg md:max-w-none mx-auto shadow-2xl relative overflow-hidden bg-neutral-100 dark:bg-neutral-900">
-
-            {/* Aurora Background Layer */}
-            <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
-                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary-500/20 dark:bg-primary-900/30 rounded-full blur-[80px] animate-blob" />
-                <div className="absolute top-[-10%] right-[-10%] w-[50%] h-[50%] bg-secondary-500/20 dark:bg-secondary-900/30 rounded-full blur-[80px] animate-blob animation-delay-2000" />
-                <div className="absolute bottom-[-10%] left-[20%] w-[50%] h-[50%] bg-primary-700/20 dark:bg-neutral-500/30 rounded-full blur-[80px] animate-blob animation-delay-4000" />
-            </div>
-
-            {/* Desktop Navigation Rail */}
-            <nav className="hidden md:flex w-64 shrink-0 z-50 glass-panel border-r border-white/20 flex-col py-6 px-4 gap-2">
-                <div className="flex items-center gap-3 mb-8 px-4">
-                    <div className="flex items-center justify-center size-8 rounded-lg bg-primary/90 text-white font-bold shadow-lg shadow-primary/25 backdrop-blur-sm">
-                        <span className="material-symbols-outlined text-[20px]">favorite</span>
-                    </div>
-                    <span className="text-xl font-black tracking-tight text-gray-900 dark:text-white">KinKeep</span>
+        <div className="h-[100dvh] w-full flex flex-col md:flex-row bg-white text-ink overflow-hidden">
+            {/* Desktop rail */}
+            <nav className="hidden md:flex w-60 shrink-0 border-r border-hairline flex-col py-8 px-4 gap-1">
+                <div className="flex items-center gap-3 mb-10 px-3">
+                    <Logo />
+                    <span className="text-lg font-semibold tracking-tight">KinKeep</span>
                 </div>
-                {navItems.map((item) => {
-                    const isActive = location.pathname === item.path;
-                    return (
-                        <Link
-                            key={item.path}
-                            to={item.path}
-                            onClick={() => isActive ? null : sounds.play('click')}
-                            className={clsx(
-                                "flex items-center gap-4 px-4 py-3 rounded-xl transition-all active:scale-95 group",
-                                isActive
-                                    ? "bg-primary/90 text-white shadow-lg shadow-primary/25 backdrop-blur-sm"
-                                    : "text-gray-600 dark:text-gray-300 hover:bg-white/10 dark:hover:bg-white/5 hover:text-gray-900 dark:hover:text-white"
-                            )}
-                        >
-                            <span className={clsx("material-symbols-outlined transition-all", isActive ? "font-bold" : "")}>
-                                {item.icon}
-                            </span>
-                            <span className="font-bold text-sm">{item.label}</span>
-                        </Link>
-                    );
-                })}
+                {navItems.map((item) => (
+                    <Link
+                        key={item.path}
+                        to={item.path}
+                        onClick={() => !isActive(item.path) && sounds.play('click')}
+                        className={clsx(
+                            "flex items-center gap-3 px-3 py-2.5 rounded-full text-sm font-medium transition-colors",
+                            isActive(item.path) ? "bg-gem-emerald-soft text-gem-emerald" : "text-muted hover:bg-raised hover:text-ink"
+                        )}
+                    >
+                        <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: isActive(item.path) ? "'FILL' 1" : undefined }}>{item.icon}</span>
+                        {item.label}
+                    </Link>
+                ))}
+                <p className="mt-auto px-3 text-xs text-faint">Private. Everything stays on your device.</p>
             </nav>
 
-            <div className="flex-1 overflow-y-auto no-scrollbar scroll-smooth relative z-10">
-                {children}
+            <div ref={scrollRef} className="flex-1 min-w-0 overflow-y-auto no-scrollbar relative [&>*]:min-w-0">
+                <div className="max-w-2xl mx-auto w-full min-h-full flex flex-col">
+                    {children}
+                </div>
             </div>
 
-            {/* Mobile Navigation Bar */}
-            <nav className="md:hidden w-full shrink-0 z-50 glass-panel border-t border-white/20 pb-safe">
-                <div className="flex justify-around items-center h-16">
+            {/* Mobile tab bar */}
+            <nav className="md:hidden w-full shrink-0 z-50 glass-panel border-t border-hairline pb-safe">
+                <div className="grid grid-cols-4 h-16">
                     {navItems.map((item) => {
-                        const isActive = location.pathname === item.path;
+                        const active = isActive(item.path);
                         return (
                             <Link
                                 key={item.path}
                                 to={item.path}
-                                onClick={() => isActive ? null : sounds.play('click')}
-                                className={clsx(
-                                    "flex flex-col items-center justify-center w-full h-full space-y-1 transition-all active:scale-95",
-                                    isActive ? "text-primary dark:text-primary-light drop-shadow-sm" : "text-gray-500 dark:text-gray-400"
-                                )}
+                                onClick={() => !active && sounds.play('click')}
+                                className={clsx("flex flex-col items-center justify-center gap-0.5 transition-colors", active ? "text-gem-emerald" : "text-faint")}
                             >
-                                <span className={clsx("material-symbols-outlined transition-all", isActive ? "font-bold text-[28px]" : "text-[24px]")}>
-                                    {item.icon}
-                                </span>
+                                <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: active ? "'FILL' 1" : undefined }}>{item.icon}</span>
+                                <span className="text-xs font-medium leading-none">{item.label}</span>
                             </Link>
                         );
                     })}

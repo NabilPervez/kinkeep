@@ -65,7 +65,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
 
     return (
         <div className={clsx(
-            "fixed inset-0 z-[100] bg-background-light dark:bg-background-dark flex flex-col transition-opacity duration-300",
+            "fixed inset-0 z-[100] bg-background-light flex flex-col transition-opacity duration-300",
             isExiting ? "opacity-0 pointer-events-none" : "opacity-100"
         )}>
             {/* Progress Bar */}
@@ -75,7 +75,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                         key={i}
                         className={clsx(
                             "h-1 flex-1 rounded-full transition-all duration-500",
-                            i <= step ? "bg-primary" : "bg-gray-200 dark:bg-white/10"
+                            i <= step ? "bg-primary" : "bg-gray-200"
                         )}
                     />
                 ))}
@@ -89,14 +89,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                     </span>
                 </div>
 
-                <h1 className="text-3xl font-black mb-2 tracking-tight text-gray-900 dark:text-white">
+                <h1 className="text-3xl font-semibold mb-2 tracking-tight text-ink">
                     {current.title}
                 </h1>
-                <h2 className="text-lg font-medium text-gray-500 dark:text-gray-400 mb-6">
+                <h2 className="text-lg font-medium text-muted mb-6">
                     {current.subtitle}
                 </h2>
 
-                <p className="text-gray-600 dark:text-gray-300 leading-relaxed max-w-sm mx-auto">
+                <p className="text-gray-600 leading-relaxed max-w-sm mx-auto">
                     {current.description}
                 </p>
             </div>
@@ -106,17 +106,17 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                 {current.secondaryLabel && (
                     <button
                         onClick={current.secondaryAction}
-                        className="w-full py-2 text-sm text-gray-400 dark:text-gray-500 font-bold hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                        className="w-full py-2 text-sm text-faint font-semibold hover:text-gray-600 transition-colors"
                     >
                         {current.secondaryLabel}
                     </button>
                 )}
                 <button
                     onClick={current.action}
-                    className="w-full h-14 rounded-2xl bg-primary text-black text-lg font-bold shadow-[0_4px_20px_rgba(70,236,19,0.3)] hover:bg-primary/90 hover:shadow-[0_4px_25px_rgba(70,236,19,0.4)] hover:-translate-y-0.5 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                    className="w-full h-14 rounded-2xl bg-primary text-white text-lg font-semibold hover:bg-primary/90 hover:-translate-y-0.5 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                 >
                     {current.actionLabel}
-                    <span className="material-symbols-outlined font-bold">arrow_forward</span>
+                    <span className="material-symbols-outlined font-semibold">arrow_forward</span>
                 </button>
             </div>
         </div>

@@ -6,24 +6,25 @@ import { sortContacts, getDaysUntilBirthday } from '../utils/sorting';
 import clsx from 'clsx';
 import { ConnectModal } from '../components/ConnectModal';
 import { Onboarding } from '../components/Onboarding';
+import { Avatar } from '../components/Avatar';
 import { getNextDueDate } from '../utils/dateUtils';
 import { sounds } from '../utils/sounds';
-import { format, differenceInCalendarDays, isToday, isTomorrow } from 'date-fns';
+import { format, differenceInCalendarDays, isToday, isTomorrow, formatDistanceToNowStrict, startOfWeek } from 'date-fns';
 import type { Contact } from '../types';
 import { CATEGORIES } from '../constants';
 
-export const Dashboard: React.FC = () => {
+// Contacts store categories[] (DB v4); `category` is the pre-v4 field.
+const catsOf = (c: Contact): string[] => c.categories?.length ? c.categories : (c.category ? [c.category] : ['other']);
 
+export const Dashboard: React.FC = () => {
     const [categoryFilter, setCategoryFilter] = useState<string>('all');
     const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
-    const [hasSeenOnboarding, setHasSeenOnboarding] = useState(() => {
-        return localStorage.getItem('kinKeep_onboarding_done') === 'true';
-    });
+    const [hasSeenOnboarding, setHasSeenOnboarding] = useState(() => localStorage.getItem('kinKeep_onboarding_done') === 'true');
 
     const contacts = useLiveQuery(() => db.contacts.toArray()) || [];
 
-    // Filter by category first - normalize category checks
-    const filteredByCat = contacts.filter(c => categoryFilter === 'all' || c.category === categoryFilter);
+    // Fix (Nabil, 2026-11-05): filter read the deprecated `category` field, so chips matched nothing after the v4 migration.
+    const filteredByCat = contacts.filter(c => !c.isArchived && (categoryFilter === 'all' || catsOf(c).includes(categoryFilter)));
     const sortedContacts = sortContacts(filteredByCat);
 
     const showOnboarding = contacts.length === 0 && !hasSeenOnboarding;
@@ -34,255 +35,195 @@ export const Dashboard: React.FC = () => {
         setHasSeenOnboarding(true);
     };
 
-    // eslint-disable-next-line react-hooks/rules-of-hooks
     const now = Date.now();
 
     const contactedToday = sortedContacts.filter(c => isToday(c.lastContacted));
     const snoozedContacts = sortedContacts.filter(c => c.snoozedUntil && c.snoozedUntil > now && !contactedToday.includes(c));
-
-    // Exclude contacted (handled) and snoozed from critical
     const criticalContacts = sortedContacts.filter(c => {
         const due = getNextDueDate(c);
         const isDueForToday = due < now || isToday(due);
-
-        return (
-            (c.isBirthdayUpcoming || isDueForToday) &&
-            !contactedToday.includes(c) &&
-            !snoozedContacts.includes(c)
-        );
+        return (c.isBirthdayUpcoming || isDueForToday) && !contactedToday.includes(c) && !snoozedContacts.includes(c);
     });
-    // Include contactedToday in upcoming, but exclude snoozed
-    const upcomingContacts = sortedContacts.filter(c =>
-        !criticalContacts.includes(c) &&
-        !snoozedContacts.includes(c)
-    );
+    const upcomingContacts = sortedContacts.filter(c => !criticalContacts.includes(c) && !snoozedContacts.includes(c));
+
+    // Weekly pulse
+    const weekStart = startOfWeek(now).getTime();
+    // Counts logged touchpoints only, so imports (which stamp lastContacted) don't inflate it.
+    const reachedThisWeek = contacts.filter(c => !c.isSystem && c.interactions?.some(i => i.date >= weekStart)).length;
+    const birthdaysSoon = contacts.filter(c => getDaysUntilBirthday(c.birthday) <= 14).length;
 
     const hasData = contacts.length > 0;
 
     const formatStatus = (c: Contact) => {
         if (c.isBirthdayUpcoming) {
             const days = getDaysUntilBirthday(c.birthday);
-            return days === 0 ? 'Today!' : `in ${days} days`;
+            return days === 0 ? 'Birthday today' : `Birthday in ${days} days`;
         }
         const due = getNextDueDate(c);
         const diff = differenceInCalendarDays(due, now);
-
-        if (diff === -1) return 'Missed Yesterday';
-        if (diff < 0) return `${Math.abs(diff)}d ago`;
+        if (diff === -1) return 'Missed yesterday';
+        if (diff < 0) return `${Math.abs(diff)} days overdue`;
         if (isToday(due)) return 'Today';
         if (isTomorrow(due)) return 'Tomorrow';
-        if (diff < 7) return format(due, 'EEEE'); // Friday
+        if (diff < 7) return format(due, 'EEEE');
         return format(due, 'MMM d');
     };
 
-    // Bento Grid Dashboard Implementation
-    const renderBentoGrid = () => {
-        // Zone A: Focus Contact (Highest Priority - Only Today/Overdue)
-        const focusContact = criticalContacts[0];
+    const lastTalked = (c: Contact) =>
+        isToday(c.lastContacted) ? 'Talked today' : `Last talked ${formatDistanceToNowStrict(c.lastContacted)} ago`;
 
-        // Zone D: List Feed (Remaining Upcoming) - Now includes everyone NOT the focus contact
-        const feedContacts = [...criticalContacts, ...upcomingContacts].filter(c => c.id !== focusContact?.id);
+    const open = (id: string) => { setSelectedContactId(id); sounds.play('click'); };
 
-        // Group feed contacts by status label
-        const groupedFeed = feedContacts.reduce((acc, contact) => {
-            const status = formatStatus(contact);
-            if (!acc[status]) acc[status] = [];
-            acc[status].push(contact);
-            return acc;
-        }, {} as Record<string, Contact[]>);
-
-        return (
-            <div className="flex flex-col gap-6 p-4 pb-32 max-w-lg mx-auto w-full">
-
-                {/* Zone A: Focus Contact */}
-                {focusContact ? (
-                    <div className="glass-card rounded-3xl p-6 relative overflow-hidden group flex flex-col justify-between min-h-[350px] animate-in slide-in-from-bottom-5 duration-500">
-                        <div className="absolute top-0 right-0 p-4 opacity-50">
-                            <span className="material-symbols-outlined text-[100px] text-white/5 -rotate-12 translate-x-4 -translate-y-4">
-                                {focusContact.isBirthdayUpcoming ? 'cake' : 'star'}
-                            </span>
-                        </div>
-
-                        <div>
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold uppercase tracking-wide backdrop-blur-md">
-                                    <span className="relative flex h-2 w-2">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                    </span>
-                                    Focus
-                                </span>
-                                {(() => {
-                                    const catObj = CATEGORIES.find(cat => cat.id === focusContact.category) || CATEGORIES.find(cat => cat.id === 'other');
-                                    return (
-                                        <span className={clsx("text-[10px] font-bold px-2 py-0.5 rounded shadow-sm", catObj?.colorClass)}>
-                                            {catObj?.label || focusContact.category || 'Other'}
-                                        </span>
-                                    );
-                                })()}
-                                <span className="text-white/60 text-xs font-semibold">{formatStatus(focusContact)}</span>
-                            </div>
-
-                            <div className="flex flex-col items-center text-center mt-6">
-                                <div className="size-28 rounded-full bg-gradient-to-br from-white/10 to-white/5 p-1 mb-5 shadow-2xl ring-1 ring-white/20">
-                                    <div className="size-full rounded-full overflow-hidden bg-zinc-800">
-                                        {focusContact.avatarImage ? (
-                                            <img src={focusContact.avatarImage} alt={focusContact.firstName} className="size-full object-cover" />
-                                        ) : (
-                                            <div className="size-full flex items-center justify-center text-3xl font-bold text-white/80">
-                                                {focusContact.firstName[0]}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                                <h2 className="text-3xl font-black text-white tracking-tight leading-none mb-1">
-                                    {focusContact.firstName}
-                                    <span className="block text-white/40 font-medium text-lg mt-1">{focusContact.lastName}</span>
-                                </h2>
-                            </div>
-                        </div>
-
-                        <div className="pt-8">
-                            <button
-                                onClick={() => {
-                                    setSelectedContactId(focusContact.id);
-                                    sounds.play('click');
-                                }}
-                                className="w-full py-4 rounded-xl bg-primary hover:bg-primary-light text-white font-bold text-lg shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
-                            >
-                                Connect Now
-                            </button>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="glass-card rounded-3xl p-10 flex flex-col items-center justify-center text-center text-white min-h-[350px] animate-in zoom-in-95 duration-500">
-                        <div className="size-24 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6 shadow-xl shadow-emerald-500/10 ring-1 ring-emerald-500/30">
-                            <span className="material-symbols-outlined text-5xl text-emerald-400">check</span>
-                        </div>
-                        <h2 className="text-3xl font-black text-white mb-2 tracking-tight">All Done!</h2>
-                        <p className="text-white/50 text-lg font-medium max-w-[200px]">You've completed your checklist for today.</p>
-                    </div>
-                )}
-
-                {/* Zone D: List Feed (Grouped) */}
-                <div className="flex flex-col gap-6">
-                    {Object.entries(groupedFeed).map(([status, contactsInGroup]) => (
-                        <div key={status} className="flex flex-col gap-3">
-                            <h3 className="text-sm font-bold text-white/80 uppercase tracking-widest pl-1 sticky top-[80px] z-10 py-2 mix-blend-overlay">
-                                {status}
-                            </h3>
-                            {contactsInGroup.map((c, i) => (
-                                <div
-                                    key={c.id}
-                                    onClick={() => {
-                                        setSelectedContactId(c.id);
-                                        sounds.play('click');
-                                    }}
-                                    className="glass-card p-4 rounded-2xl flex items-center gap-4 hover:bg-white/10 cursor-pointer transition-all active:scale-[0.98] animate-in slide-in-from-bottom-4 fade-in duration-500"
-                                    style={{ animationDelay: `${i * 50}ms` }}
-                                >
-                                    <div className="size-10 rounded-full bg-white/10 flex items-center justify-center text-white font-bold text-sm shrink-0">
-                                        {c.avatarImage ? (
-                                            <img src={c.avatarImage} alt={c.firstName} className="size-full rounded-full object-cover" />
-                                        ) : c.firstName[0]}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <h4 className="text-white font-bold truncate">{c.firstName} {c.lastName}</h4>
-                                        <div className="flex items-center gap-2 mt-0.5">
-                                            {(() => {
-                                                const catObj = CATEGORIES.find(cat => cat.id === c.category) || CATEGORIES.find(cat => cat.id === 'other');
-                                                return (
-                                                    <span className={clsx("text-[10px] font-bold px-2 py-0.5 rounded shadow-sm", catObj?.colorClass)}>
-                                                        {catObj?.label || c.category || 'Other'}
-                                                    </span>
-                                                );
-                                            })()}
-                                        </div>
-                                    </div>
-                                    <button className="size-8 rounded-full bg-white/5 hover:bg-primary text-white/60 hover:text-white flex items-center justify-center transition-colors">
-                                        <span className="material-symbols-outlined text-lg">chevron_right</span>
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    ))}
-
-                    {feedContacts.length === 0 && !focusContact && (
-                        <div className="p-8 text-center text-white/40 text-sm font-medium">No other upcoming contacts</div>
-                    )}
-                </div>
-            </div>
-        );
-    };
+    const focusContact = criticalContacts[0];
+    const feedContacts = [...criticalContacts, ...upcomingContacts].filter(c => c.id !== focusContact?.id);
+    const groupedFeed = feedContacts.reduce((acc, contact) => {
+        const status = formatStatus(contact);
+        (acc[status] ||= []).push(contact);
+        return acc;
+    }, {} as Record<string, Contact[]>);
 
     const categoryOptions = [{ id: 'all', label: 'All' }, ...CATEGORIES];
+    const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.'; })();
 
     return (
-        <div className="flex-1 flex flex-col h-screen bg-transparent no-scrollbar overflow-y-auto">
-            {/* Header with full bleed on mobile (-mx-4 to counteract Layout padding) -> Now standard */}
-            <header className="sticky top-0 z-50 glass-panel border-b-0 pb-2 px-4">
-                <div className="flex items-center justify-between pt-12 pb-2">
-                    <div className="flex items-center gap-2">
-                        <div className="flex items-center justify-center size-8 rounded-lg bg-primary/90 text-white font-bold shadow-lg shadow-primary/25 backdrop-blur-sm">
-                            <span className="material-symbols-outlined text-[20px]">favorite</span>
-                        </div>
-                        <h1 className="text-xl font-black tracking-tight text-white">KinKeep</h1>
+        <div className="flex-1 flex flex-col min-w-0">
+            <header className="px-4 sm:px-6 pt-10 pb-4">
+                <p className="kk-eyebrow">{format(now, 'EEEE, MMMM d')}</p>
+                <h1 className="text-3xl font-semibold mt-1">
+                    {greeting} <span className="text-faint">{criticalContacts.length ? `${criticalContacts.length} ${criticalContacts.length === 1 ? 'person' : 'people'} to reach.` : 'You’re all caught up.'}</span>
+                </h1>
+
+                {hasData && (
+                    <div className="grid grid-cols-3 mt-6 border border-hairline rounded-2xl overflow-hidden divide-x divide-hairline">
+                        {[
+                            { n: criticalContacts.length, l: 'Due now', c: 'text-gem-ruby' },
+                            { n: reachedThisWeek, l: 'Reached this week', c: 'text-gem-emerald' },
+                            { n: birthdaysSoon, l: 'Birthdays soon', c: 'text-gem-amethyst' },
+                        ].map(s => (
+                            <div key={s.l} className="p-3 min-w-0">
+                                <div className={clsx("text-2xl font-semibold", s.c)}>{s.n}</div>
+                                <div className="text-xs text-muted leading-tight">{s.l}</div>
+                            </div>
+                        ))}
                     </div>
-                    <Link
-                        to="/settings"
-                        onClick={() => sounds.play('click')}
-                        className="flex items-center justify-center size-10 rounded-full glass-input hover:bg-white/20 text-white transition-all active:scale-95"
-                    >
-                        <span className="material-symbols-outlined">settings</span>
-                    </Link>
-                </div>
-                {/* Horizontal Category Filter */}
-                <div className="pb-2 overflow-x-auto no-scrollbar flex gap-2 w-full">
+                )}
+            </header>
+
+            <div className="sticky top-0 z-30 glass-panel border-b border-hairline px-4 sm:px-6 py-2">
+                <div className="flex gap-2 overflow-x-auto no-scrollbar">
                     {categoryOptions.map(c => {
-                        const styleClass = 'colorClass' in c ? (c as any).colorClass : "bg-white text-black border-transparent shadow-lg shadow-white/10";
-                        const isActive = categoryFilter === c.id;
+                        const active = categoryFilter === c.id;
+                        const style = 'colorClass' in c ? (c as { colorClass: string }).colorClass : 'bg-ink text-white border border-ink';
                         return (
                             <button
                                 key={c.id}
-                                onClick={() => {
-                                    setCategoryFilter(c.id);
-                                    sounds.play('pop');
-                                }}
-                                className={clsx(
-                                    "px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wide transition-all whitespace-nowrap border backdrop-blur-md shrink-0 flex-1 md:flex-none text-center",
-                                    isActive
-                                        ? styleClass
-                                        : "bg-white/5 text-white/60 border-white/5 hover:bg-white/10 hover:text-white"
-                                )}
+                                onClick={() => { setCategoryFilter(c.id); sounds.play('pop'); }}
+                                aria-pressed={active}
+                                className={clsx("kk-chip px-3 py-1.5 text-sm shrink-0 transition-colors", active ? style : "bg-white text-muted border border-hairline hover:text-ink")}
                             >
                                 {c.label}
                             </button>
-                        )
+                        );
                     })}
                 </div>
-            </header>
+            </div>
 
-            {/* Main Content Area - Bento Grid */}
-            <main className="px-4">
+            <main className="px-4 sm:px-6 pt-6 pb-32 flex flex-col gap-8">
                 {!hasData ? (
-                    <div className="mt-20 flex flex-col items-center justify-center p-6 text-center opacity-60">
-                        <span className="material-symbols-outlined text-6xl mb-4 text-white/20">checklist</span>
-                        <p className="text-base font-medium text-white/60">No contacts yet.</p>
-                        <p className="text-sm text-white/40 mb-6">Add someone to start building better habits.</p>
+                    <div className="mt-10 text-center">
+                        <span className="material-symbols-outlined text-[48px] text-gem-emerald">diversity_1</span>
+                        <h2 className="text-xl font-semibold mt-3">Start your circle.</h2>
+                        <p className="text-muted mt-1 max-w-[34ch] mx-auto">Add the people you want to stay close to. We'll remind you when it's time.</p>
+                        <div className="flex gap-2 justify-center mt-6">
+                            <Link to="/add-contact" className="kk-btn-primary px-5 py-3">Add a person</Link>
+                            <Link to="/import" className="kk-btn-ghost px-5 py-3">Import</Link>
+                        </div>
                     </div>
                 ) : (
-                    renderBentoGrid()
+                    <>
+                        {focusContact ? (
+                            <section className="kk-rise rounded-3xl overflow-hidden border border-hairline">
+                                <div className="p-6 text-white" style={{ background: 'linear-gradient(135deg,#0B6647 0%,#1F4FB8 70%,#6B3FA0 100%)' }}>
+                                    <div className="flex items-center justify-between">
+                                        <span className="kk-chip bg-white/15 text-white">
+                                            <span className="material-symbols-outlined text-[16px]">{focusContact.isBirthdayUpcoming ? 'cake' : 'auto_awesome'}</span>
+                                            Up next
+                                        </span>
+                                        <span className="text-sm text-white/80">{formatStatus(focusContact)}</span>
+                                    </div>
+                                    <div className="flex items-center gap-4 mt-6">
+                                        <Avatar contact={focusContact} size={72} ring />
+                                        <div className="min-w-0">
+                                            <h2 className="text-2xl font-semibold truncate">{focusContact.firstName} <span className="text-white/60">{focusContact.lastName}</span></h2>
+                                            <p className="text-sm text-white/75 mt-0.5">{lastTalked(focusContact)}</p>
+                                        </div>
+                                    </div>
+                                    {focusContact.interactions?.find(i => i.note)?.note && (
+                                        <p className="mt-4 text-sm text-white/85 bg-white/10 rounded-xl px-3 py-2">
+                                            <span className="text-white/60">Last time: </span>{focusContact.interactions.find(i => i.note)!.note}
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="p-3 bg-white">
+                                    <button onClick={() => open(focusContact.id)} className="kk-btn-primary w-full py-3.5 text-base">
+                                        <span className="material-symbols-outlined text-[20px]">send</span>
+                                        Reach out
+                                    </button>
+                                </div>
+                            </section>
+                        ) : (
+                            <section className="kk-rise rounded-3xl border border-hairline p-8 text-center bg-gem-emerald-soft/60">
+                                <span className="material-symbols-outlined text-[44px] text-gem-emerald">task_alt</span>
+                                <h2 className="text-xl font-semibold mt-2">All done for today.</h2>
+                                <p className="text-muted mt-1">Nobody is waiting on you. Enjoy it.</p>
+                            </section>
+                        )}
+
+                        {Object.entries(groupedFeed).map(([status, group]) => (
+                            <section key={status}>
+                                <h3 className="kk-eyebrow mb-2">{status}</h3>
+                                <ul className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">
+                                    {group.map(c => {
+                                        const cat = CATEGORIES.find(x => x.id === catsOf(c)[0]) || CATEGORIES[4];
+                                        return (
+                                            <li key={c.id}>
+                                                <button onClick={() => open(c.id)} className="kk-row p-3 hover:bg-raised">
+                                                    <Avatar contact={c} size={40} />
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="font-medium truncate">{c.firstName} {c.lastName}</div>
+                                                        <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                                                            <span className={clsx("kk-chip", cat.colorClass)}>{cat.label}</span>
+                                                            <span className="text-xs text-faint truncate">{lastTalked(c)}</span>
+                                                        </div>
+                                                    </div>
+                                                    {isToday(c.lastContacted)
+                                                        ? <span className="material-symbols-outlined text-gem-emerald">check_circle</span>
+                                                        : <span className="material-symbols-outlined text-faint">chevron_right</span>}
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </section>
+                        ))}
+
+                        {snoozedContacts.length > 0 && (
+                            <section>
+                                <h3 className="kk-eyebrow mb-2">Snoozed</h3>
+                                <div className="flex flex-wrap gap-2">
+                                    {snoozedContacts.map(c => (
+                                        <button key={c.id} onClick={() => open(c.id)} className="kk-chip bg-raised text-muted border border-hairline py-1">
+                                            <span className="material-symbols-outlined text-[14px]">snooze</span>{c.firstName}
+                                        </button>
+                                    ))}
+                                </div>
+                            </section>
+                        )}
+                    </>
                 )}
             </main>
 
-            {/* Connect Modal */}
-            {selectedContactId && (
-                <ConnectModal
-                    contactId={selectedContactId}
-                    onClose={() => setSelectedContactId(null)}
-                />
-            )}
-
+            {selectedContactId && <ConnectModal contactId={selectedContactId} onClose={() => setSelectedContactId(null)} />}
             {showOnboarding && <Onboarding onComplete={handleOnboardingComplete} />}
         </div>
     );

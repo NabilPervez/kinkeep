@@ -3,32 +3,32 @@ export const CATEGORIES = [
     {
         id: 'islamic',
         label: 'Islamic',
-        colorClass: 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(16,185,129,0.2)]',
-        badgeColor: 'bg-emerald-500'
+        colorClass: 'bg-gem-emerald-soft text-gem-emerald border border-gem-emerald/15',
+        badgeColor: 'bg-gem-emerald'
     },
     {
         id: 'friends',
         label: 'Friends',
-        colorClass: 'bg-teal-950/60 text-teal-400 border border-teal-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(45,212,191,0.2)]',
-        badgeColor: 'bg-teal-500'
+        colorClass: 'bg-gem-sapphire-soft text-gem-sapphire border border-gem-sapphire/15',
+        badgeColor: 'bg-gem-sapphire'
     },
     {
         id: 'colleagues',
         label: 'Colleagues',
-        colorClass: 'bg-cyan-950/60 text-cyan-400 border border-cyan-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(34,211,238,0.2)]',
-        badgeColor: 'bg-cyan-500'
+        colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15',
+        badgeColor: 'bg-gem-amethyst'
     },
     {
         id: 'network',
         label: 'Network',
-        colorClass: 'bg-slate-900/60 text-slate-300 border border-slate-600/30 backdrop-blur-md',
-        badgeColor: 'bg-slate-500'
+        colorClass: 'bg-gem-topaz-soft text-gem-topaz border border-gem-topaz/15',
+        badgeColor: 'bg-gem-topaz'
     },
     {
         id: 'other',
         label: 'Other',
-        colorClass: 'bg-zinc-900/60 text-zinc-400 border border-zinc-700/30 backdrop-blur-md',
-        badgeColor: 'bg-zinc-500'
+        colorClass: 'bg-gem-onyx-soft text-gem-onyx border border-gem-onyx/15',
+        badgeColor: 'bg-gem-onyx'
     }
 ] as const;
 
@@ -37,28 +37,54 @@ export const TEMPLATE_CATEGORIES = [
     {
         id: 'birthday',
         label: 'Birthday',
-        colorClass: 'bg-fuchsia-950/60 text-fuchsia-400 border border-fuchsia-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(232,121,249,0.2)]',
-        badgeColor: 'bg-fuchsia-500'
+        colorClass: 'bg-gem-ruby-soft text-gem-ruby border border-gem-ruby/15',
+        badgeColor: 'bg-gem-ruby'
     }
 ] as const;
 
 export const FREQUENCIES = [
-    { value: 1, label: 'Daily', colorClass: 'bg-red-950/60 text-red-400 border border-red-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(248,113,113,0.2)]' },
-    { value: 3, label: 'Every 3 Days', colorClass: 'bg-orange-950/60 text-orange-400 border border-orange-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(251,146,60,0.2)]' },
-    { value: 7, label: 'Weekly', colorClass: 'bg-amber-950/60 text-amber-400 border border-amber-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(251,191,36,0.2)]' },
-    { value: 14, label: 'Bi-Weekly', colorClass: 'bg-lime-950/60 text-lime-400 border border-lime-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(163,230,53,0.2)]' },
-    { value: 30, label: 'Monthly', colorClass: 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(52,211,153,0.2)]' },
-    { value: 90, label: 'Quarterly', colorClass: 'bg-cyan-950/60 text-cyan-400 border border-cyan-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(34,211,238,0.2)]' },
-    { value: 180, label: 'Every 6 Months', colorClass: 'bg-sky-950/60 text-sky-400 border border-sky-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(56,189,248,0.2)]' },
-    { value: 365, label: 'Yearly', colorClass: 'bg-blue-950/60 text-blue-400 border border-blue-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(96,165,250,0.2)]' },
+    { value: 1, label: 'Daily', colorClass: 'bg-gem-ruby-soft text-gem-ruby border border-gem-ruby/15' },
+    { value: 3, label: 'Every 3 Days', colorClass: 'bg-gem-garnet-soft text-gem-garnet border border-gem-garnet/15' },
+    { value: 7, label: 'Weekly', colorClass: 'bg-gem-topaz-soft text-gem-topaz border border-gem-topaz/15' },
+    { value: 14, label: 'Bi-Weekly', colorClass: 'bg-gem-emerald-soft text-gem-emerald border border-gem-emerald/15' },
+    { value: 30, label: 'Monthly', colorClass: 'bg-gem-turquoise-soft text-gem-turquoise border border-gem-turquoise/15' },
+    { value: 90, label: 'Quarterly', colorClass: 'bg-gem-sapphire-soft text-gem-sapphire border border-gem-sapphire/15' },
+    { value: 180, label: 'Every 6 Months', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 365, label: 'Yearly', colorClass: 'bg-gem-onyx-soft text-gem-onyx border border-gem-onyx/15' },
 ] as const;
 
 export const DAYS_OF_WEEK = [
-    { value: 0, label: 'Sun', fullLabel: 'Sunday', colorClass: 'bg-indigo-950/60 text-indigo-400 border border-indigo-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(129,140,248,0.2)]' },
-    { value: 1, label: 'Mon', fullLabel: 'Monday', colorClass: 'bg-indigo-950/60 text-indigo-400 border border-indigo-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(129,140,248,0.2)]' },
-    { value: 2, label: 'Tue', fullLabel: 'Tuesday', colorClass: 'bg-indigo-950/60 text-indigo-400 border border-indigo-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(129,140,248,0.2)]' },
-    { value: 3, label: 'Wed', fullLabel: 'Wednesday', colorClass: 'bg-indigo-950/60 text-indigo-400 border border-indigo-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(129,140,248,0.2)]' },
-    { value: 4, label: 'Thu', fullLabel: 'Thursday', colorClass: 'bg-indigo-950/60 text-indigo-400 border border-indigo-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(129,140,248,0.2)]' },
-    { value: 5, label: 'Fri', fullLabel: 'Friday', colorClass: 'bg-indigo-950/60 text-indigo-400 border border-indigo-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(129,140,248,0.2)]' },
-    { value: 6, label: 'Sat', fullLabel: 'Saturday', colorClass: 'bg-indigo-950/60 text-indigo-400 border border-indigo-500/30 backdrop-blur-md shadow-[0_0_10px_rgba(129,140,248,0.2)]' },
+    { value: 0, label: 'Sun', fullLabel: 'Sunday', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 1, label: 'Mon', fullLabel: 'Monday', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 2, label: 'Tue', fullLabel: 'Tuesday', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 3, label: 'Wed', fullLabel: 'Wednesday', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 4, label: 'Thu', fullLabel: 'Thursday', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 5, label: 'Fri', fullLabel: 'Friday', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 6, label: 'Sat', fullLabel: 'Saturday', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+] as const;
+
+// Gem colour hex per category, for avatars and accents.
+export const GEM_HEX: Record<string, string> = {
+    islamic: '#0E7A55', friends: '#1F4FB8', colleagues: '#6B3FA0',
+    network: '#A8661A', other: '#4A5162', birthday: '#B3204A',
+};
+
+// Built-in openers so it's never awkward to start. {NAME} is replaced.
+export const CONVERSATION_STARTERS = [
+    "Hey {NAME}! You crossed my mind today. How have you been?",
+    "{NAME}! What's the best thing that happened to you this week?",
+    "Hey {NAME}, what are you looking forward to this month?",
+    "Thinking of you, {NAME}. How's everyone at home?",
+    "{NAME}, I just saw something that reminded me of you. How's life?",
+    "Hey {NAME}! Free for a quick call this week? Would love to catch up.",
+    "{NAME}, what have you been reading, watching or listening to lately?",
+    "Hey {NAME}, how did that thing you were working on turn out?",
+    "Coffee soon, {NAME}? It's been too long.",
+    "Hey {NAME}, no reason, just saying hi and hoping you're well.",
+];
+
+export const SNOOZE_OPTIONS = [
+    { days: 1, label: 'Tomorrow' },
+    { days: 3, label: '3 days' },
+    { days: 7, label: 'A week' },
 ] as const;

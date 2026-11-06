@@ -87,14 +87,14 @@ export const AddContact: React.FC = () => {
     if (existingContact?.isSystem) {
         return (
             <div className="flex-1 flex flex-col items-center justify-center p-4 text-center h-screen">
-                <div className="size-16 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center mb-4">
-                    <span className="material-symbols-outlined text-3xl text-gray-400">lock</span>
+                <div className="size-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                    <span className="material-symbols-outlined text-3xl text-faint">lock</span>
                 </div>
-                <h2 className="text-xl font-bold mb-2">System Contact</h2>
-                <p className="text-gray-500 font-medium mb-6">This contact is permanent and cannot be modified or deleted.</p>
+                <h2 className="text-xl font-semibold mb-2">System Contact</h2>
+                <p className="text-muted font-medium mb-6">This contact is permanent and cannot be modified or deleted.</p>
                 <button
                     onClick={() => navigate(-1)}
-                    className="px-6 py-2.5 bg-primary text-black font-bold rounded-xl hover:bg-primary/90 transition-all"
+                    className="px-6 py-2.5 bg-primary text-white font-semibold rounded-xl hover:bg-primary/90 transition-all"
                 >
                     Go Back
                 </button>
@@ -123,11 +123,11 @@ export const AddContact: React.FC = () => {
             <header className="flex items-center justify-between p-4 sticky top-0 z-50 glass-panel border-b-0">
                 <button
                     onClick={() => navigate(-1)}
-                    className="size-10 flex items-center justify-center rounded-full text-gray-900 dark:text-white hover:bg-white/10 transition-colors"
+                    className="size-10 flex items-center justify-center rounded-full text-ink hover:bg-raised transition-colors"
                 >
                     <span className="material-symbols-outlined">arrow_back</span>
                 </button>
-                <h1 className="text-lg font-bold">{id ? 'Edit Contact' : 'New Contact'}</h1>
+                <h1 className="text-lg font-semibold">{id ? 'Edit Contact' : 'New Contact'}</h1>
                 <div className="size-10"></div> {/* Spacer for removed save button */}
             </header>
 
@@ -137,24 +137,24 @@ export const AddContact: React.FC = () => {
                 <form className="space-y-5" onSubmit={handleSubmit}>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 ml-1" htmlFor="firstName">First Name</label>
+                            <label className="block text-sm font-medium text-gray-700 ml-1" htmlFor="firstName">First Name</label>
                             <input
                                 name="firstName"
                                 value={formData.firstName}
                                 onChange={handleChange}
-                                className="block w-full rounded-xl border-gray-200 dark:border-white/10 glass-input text-gray-900 dark:text-white shadow-sm focus:border-primary focus:ring-primary sm:text-base py-3 px-4 placeholder-gray-400"
+                                className="block w-full rounded-xl border-hairline glass-input text-ink focus:border-primary focus:ring-primary sm:text-base py-3 px-4 placeholder-gray-400"
                                 placeholder="Jane"
                                 required
                                 type="text"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 ml-1" htmlFor="lastName">Last Name</label>
+                            <label className="block text-sm font-medium text-gray-700 ml-1" htmlFor="lastName">Last Name</label>
                             <input
                                 name="lastName"
                                 value={formData.lastName}
                                 onChange={handleChange}
-                                className="block w-full rounded-xl border-gray-200 dark:border-white/10 glass-input text-gray-900 dark:text-white shadow-sm focus:border-primary focus:ring-primary sm:text-base py-3 px-4 placeholder-gray-400"
+                                className="block w-full rounded-xl border-hairline glass-input text-ink focus:border-primary focus:ring-primary sm:text-base py-3 px-4 placeholder-gray-400"
                                 placeholder="Doe"
                                 type="text"
                             />
@@ -162,16 +162,16 @@ export const AddContact: React.FC = () => {
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 ml-1" htmlFor="phone">Phone Number</label>
-                        <div className="relative rounded-xl shadow-sm">
+                        <label className="block text-sm font-medium text-gray-700 ml-1" htmlFor="phone">Phone Number</label>
+                        <div className="relative rounded-xl">
                             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-                                <span className="material-symbols-outlined text-gray-400 text-[20px]">call</span>
+                                <span className="material-symbols-outlined text-faint text-[20px]">call</span>
                             </div>
                             <input
                                 name="phone"
                                 value={formData.phone}
                                 onChange={handleChange}
-                                className="block w-full rounded-xl border-gray-200 dark:border-white/10 glass-input text-gray-900 dark:text-white shadow-sm focus:border-primary focus:ring-primary sm:text-base py-3 pl-11 px-4 placeholder-gray-400"
+                                className="block w-full rounded-xl border-hairline glass-input text-ink focus:border-primary focus:ring-primary sm:text-base py-3 pl-11 px-4 placeholder-gray-400"
                                 placeholder="(555) 123-4567"
                                 type="tel"
                             />
@@ -180,7 +180,7 @@ export const AddContact: React.FC = () => {
 
                     {/* Category Selector */}
                     <div className="space-y-3">
-                        <label className="block text-sm font-bold text-gray-700 dark:text-gray-300" htmlFor="category">Categories</label>
+                        <label className="block text-sm font-semibold text-gray-700" htmlFor="category">Categories</label>
                         <div className="grid grid-cols-3 gap-2">
                             {CATEGORIES.map(cat => (
                                 <button
@@ -188,10 +188,10 @@ export const AddContact: React.FC = () => {
                                     type="button"
                                     onClick={() => toggleCategory(cat.id)}
                                     className={clsx(
-                                        "py-2.5 rounded-xl text-sm font-bold capitalize transition-all border",
+                                        "py-2.5 rounded-xl text-sm font-semibold capitalize transition-all border",
                                         formData.categories.includes(cat.id)
-                                            ? clsx(cat.colorClass, "scale-105 shadow-md border-transparent")
-                                            : "glass-input border-gray-200 dark:border-white/10 text-gray-500 hover:bg-white/10"
+                                            ? clsx(cat.colorClass, "scale-105 border-transparent")
+                                            : "glass-input border-hairline text-muted hover:bg-raised"
                                     )}
                                 >
                                     {cat.label}
@@ -202,42 +202,42 @@ export const AddContact: React.FC = () => {
 
                     <div className="space-y-1.5">
                         <div className="flex justify-between items-center ml-1">
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300" htmlFor="birthday">Birthday</label>
-                            <span className="text-xs font-medium text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-white/5 px-2 py-0.5 rounded text-center">Optional</span>
+                            <label className="block text-sm font-medium text-gray-700" htmlFor="birthday">Birthday</label>
+                            <span className="text-xs font-medium text-faint bg-gray-100 px-2 py-0.5 rounded text-center">Optional</span>
                         </div>
-                        <div className="relative rounded-xl shadow-sm">
+                        <div className="relative rounded-xl">
                             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-                                <span className="material-symbols-outlined text-gray-400 text-[20px]">cake</span>
+                                <span className="material-symbols-outlined text-faint text-[20px]">cake</span>
                             </div>
                             <input
                                 name="birthday"
                                 value={formData.birthday}
                                 onChange={handleChange}
-                                className="block w-full rounded-xl border-gray-200 dark:border-white/10 glass-input text-gray-900 dark:text-white shadow-sm focus:border-primary focus:ring-primary sm:text-base py-3 pl-11 px-4 [color-scheme:light] dark:[color-scheme:dark]"
+                                className="block w-full rounded-xl border-hairline glass-input text-ink focus:border-primary focus:ring-primary sm:text-base py-3 pl-11 px-4 [color-scheme:light]"
                                 type="date"
                             />
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
                             Check-in Frequency
                         </label>
                         <select
                             name="frequency"
                             value={formData.frequency}
                             onChange={handleChange}
-                            className="w-full h-12 rounded-xl border border-gray-200 dark:border-white/10 glass-input px-4 font-medium appearance-none focus:ring-2 focus:ring-primary focus:border-primary transition-all"
+                            className="w-full h-12 rounded-xl border border-hairline glass-input px-4 font-medium appearance-none focus:ring-2 focus:ring-primary focus:border-primary transition-all"
                         >
                             {FREQUENCIES.map(f => (
-                                <option key={f.value} value={f.value} className="text-white bg-neutral-900">{f.label}</option>
+                                <option key={f.value} value={f.value} >{f.label}</option>
                             ))}
                         </select>
                     </div>
 
                     {/* Preferred Day */}
                     <div className="animate-in fade-in slide-in-from-top-2">
-                        <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
                             Preferred Day (Optional)
                         </label>
                         <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
@@ -253,24 +253,24 @@ export const AddContact: React.FC = () => {
                                         }));
                                     }}
                                     className={clsx(
-                                        "h-10 rounded-lg text-xs font-bold transition-all border",
+                                        "h-10 rounded-lg text-xs font-semibold transition-all border",
                                         formData.preferredDayOfWeek === day.value.toString()
-                                            ? clsx(day.colorClass, "scale-105 shadow-md border-transparent")
-                                            : "glass-input border-gray-200 dark:border-white/10 text-gray-500 hover:bg-white/10"
+                                            ? clsx(day.colorClass, "scale-105 border-transparent")
+                                            : "glass-input border-hairline text-muted hover:bg-raised"
                                     )}
                                 >
                                     {day.label}
                                 </button>
                             ))}
                         </div>
-                        <p className="text-[10px] text-gray-400 mt-1.5 ml-1">
+                        <p className="text-xs text-faint mt-1.5 ml-1">
                             We'll try to schedule follow-ups on this day.
                         </p>
                     </div>
 
                     <div className="mt-8 flex flex-col gap-3 pb-8">
-                        <button className="w-full flex items-center justify-center gap-2 h-12 rounded-xl bg-primary hover:bg-primary/90 text-black text-base font-bold shadow-[0_0_20px_rgba(242,87,87,0.3)] transition-all transform active:scale-[0.98]" type="submit">
-                            <span className="material-symbols-outlined font-bold">check</span>
+                        <button className="w-full flex items-center justify-center gap-2 h-12 rounded-xl bg-primary hover:bg-primary/90 text-white text-base font-semibold transition-all transform active:scale-[0.98]" type="submit">
+                            <span className="material-symbols-outlined font-semibold">check</span>
                             Save Contact
                         </button>
 
@@ -284,7 +284,7 @@ export const AddContact: React.FC = () => {
                                         navigate('/');
                                     }
                                 }}
-                                className="w-full h-10 rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 font-bold text-sm transition-colors"
+                                className="w-full h-10 rounded-xl text-red-500 hover:bg-red-50 font-semibold text-sm transition-colors"
                             >
                                 Delete Contact
                             </button>
