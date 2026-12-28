@@ -132,6 +132,27 @@
 }
 .kk-row:active { background: var(--raised); }
 
+/* Bottom sheet on a native <dialog> */
+.kk-sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 28rem;
+  padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--ground);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.kk-sheet::backdrop {
+  background: rgba(20, 22, 26, .35);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+@media (min-width: 768px) {
+  .kk-sheet { margin: auto; border-radius: 1.25rem; }
+}
+
 /* Motion: slow, physical, optional */
 @keyframes kk-rise {
   from { opacity: 0; transform: translateY(16px); }

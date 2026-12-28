@@ -5,6 +5,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { sounds } from '../utils/sounds';
 import clsx from 'clsx';
+import { planFirstCheckIns } from '../utils/dateUtils';
+import { displayName, fromContact, splitDuplicates } from '../utils/newPeople';
 import { CATEGORIES, FREQUENCIES, DAYS_OF_WEEK } from '../constants';
 
 export const AddContact: React.FC = () => {
@@ -27,6 +29,8 @@ export const AddContact: React.FC = () => {
         categories: ['friends'] // default
     });
 
+    const [error, setError] = useState<string | null>(null);
+
     // Populate form when data loads
     useEffect(() => {
         if (existingContact) {
@@ -46,18 +50,22 @@ export const AddContact: React.FC = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!formData.firstName || !formData.lastName) return;
+        const firstName = formData.firstName.trim();
+        if (!firstName) {
+            setError('Add a first name to save.');
+            return;
+        }
 
         const contactData = {
-            firstName: formData.firstName,
-            lastName: formData.lastName,
-            phoneNumber: formData.phone,
+            firstName,
+            lastName: formData.lastName.trim(),
+            phoneNumber: formData.phone.trim(),
             frequencyDays: parseInt(formData.frequency),
             birthday: formData.birthday || undefined,
             preferredDayOfWeek: formData.preferredDayOfWeek ? parseInt(formData.preferredDayOfWeek) : undefined,
-            categories: formData.categories,
+            categories: formData.categories.length ? formData.categories : ['other'],
             // Preserve existing logic fields if editing
-            lastContacted: existingContact ? existingContact.lastContacted : Date.now(),
+            lastContacted: existingContact ? existingContact.lastContacted : 0,
             isArchived: existingContact ? existingContact.isArchived : false,
             tags: existingContact ? existingContact.tags : [],
         };
@@ -65,13 +73,13 @@ export const AddContact: React.FC = () => {
         if (id) {
             await db.contacts.update(id, contactData);
         } else {
-            await db.contacts.add({
-                id: uuidv4(),
-                ...contactData,
-                lastContacted: Date.now(),
-                isArchived: false,
-                tags: [],
-            });
+            const contact = { id: uuidv4(), ...contactData };
+            const existing = await db.contacts.toArray();
+            if (splitDuplicates([fromContact(contact)], existing).fresh.length === 0) {
+                setError(`${displayName(contact)} is already in your circle.`);
+                return;
+            }
+            await db.contacts.bulkAdd(planFirstCheckIns([contact], existing));
         }
         sounds.play('success');
         navigate(-1); // Go back
@@ -79,6 +87,7 @@ export const AddContact: React.FC = () => {
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
+        setError(null);
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
@@ -139,6 +148,7 @@ export const AddContact: React.FC = () => {
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-gray-700 ml-1" htmlFor="firstName">First Name</label>
                             <input
+                                id="firstName"
                                 name="firstName"
                                 value={formData.firstName}
                                 onChange={handleChange}
@@ -149,8 +159,9 @@ export const AddContact: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="block text-sm font-medium text-gray-700 ml-1" htmlFor="lastName">Last Name</label>
+                            <label className="block text-sm font-medium text-gray-700 ml-1" htmlFor="lastName">Last Name (optional)</label>
                             <input
+                                id="lastName"
                                 name="lastName"
                                 value={formData.lastName}
                                 onChange={handleChange}
@@ -168,6 +179,7 @@ export const AddContact: React.FC = () => {
                                 <span className="material-symbols-outlined text-faint text-[20px]">call</span>
                             </div>
                             <input
+                                id="phone"
                                 name="phone"
                                 value={formData.phone}
                                 onChange={handleChange}
@@ -178,9 +190,30 @@ export const AddContact: React.FC = () => {
                         </div>
                     </div>
 
+                    <div>
+                        <label htmlFor="frequency" className="block text-sm font-medium text-gray-700 ml-1 mb-1.5">How often do you want to talk?</label>
+                        <select
+                            id="frequency"
+                            name="frequency"
+                            value={formData.frequency}
+                            onChange={handleChange}
+                            className="w-full h-12 rounded-xl border border-hairline glass-input px-4 font-medium"
+                        >
+                            {FREQUENCIES.map(f => (
+                                <option key={f.value} value={f.value} >{f.label}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <details open={Boolean(id)} className="group">
+                    <summary className="h-11 flex items-center gap-1 ml-1 text-sm font-medium text-muted cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                        <span className="material-symbols-outlined text-[20px] transition-transform group-open:rotate-180" aria-hidden>expand_more</span>
+                        More details
+                    </summary>
+                    <div className="space-y-5 pt-2">
                     {/* Category Selector */}
                     <div className="space-y-3">
-                        <label className="block text-sm font-semibold text-gray-700" htmlFor="category">Categories</label>
+                        <p className="block text-sm font-semibold text-gray-700">Categories</p>
                         <div className="grid grid-cols-3 gap-2">
                             {CATEGORIES.map(cat => (
                                 <button
@@ -210,6 +243,7 @@ export const AddContact: React.FC = () => {
                                 <span className="material-symbols-outlined text-faint text-[20px]">cake</span>
                             </div>
                             <input
+                                id="birthday"
                                 name="birthday"
                                 value={formData.birthday}
                                 onChange={handleChange}
@@ -217,22 +251,6 @@ export const AddContact: React.FC = () => {
                                 type="date"
                             />
                         </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-1">
-                            Check-in Frequency
-                        </label>
-                        <select
-                            name="frequency"
-                            value={formData.frequency}
-                            onChange={handleChange}
-                            className="w-full h-12 rounded-xl border border-hairline glass-input px-4 font-medium appearance-none focus:ring-2 focus:ring-primary focus:border-primary transition-all"
-                        >
-                            {FREQUENCIES.map(f => (
-                                <option key={f.value} value={f.value} >{f.label}</option>
-                            ))}
-                        </select>
                     </div>
 
                     {/* Preferred Day */}
@@ -268,7 +286,11 @@ export const AddContact: React.FC = () => {
                         </p>
                     </div>
 
+                    </div>
+                    </details>
+
                     <div className="mt-8 flex flex-col gap-3 pb-8">
+                        {error && <p role="alert" className="text-sm text-gem-ruby text-center">{error}</p>}
                         <button className="w-full flex items-center justify-center gap-2 h-12 rounded-xl bg-primary hover:bg-primary/90 text-white text-base font-semibold transition-all transform active:scale-[0.98]" type="submit">
                             <span className="material-symbols-outlined font-semibold">check</span>
                             Save Contact

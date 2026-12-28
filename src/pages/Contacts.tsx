@@ -9,7 +9,8 @@ import Papa from 'papaparse';
 import clsx from 'clsx';
 import { CATEGORIES, FREQUENCIES, DAYS_OF_WEEK } from '../constants';
 import { Avatar } from '../components/Avatar';
-import { formatDistanceToNowStrict } from 'date-fns';
+import { AddSheet } from '../components/AddSheet';
+import { lastTalkedLabel } from '../utils/dateUtils';
 
 export const Contacts: React.FC = () => {
     const navigate = useNavigate();
@@ -96,6 +97,7 @@ export const Contacts: React.FC = () => {
     };
 
     const [showExportMenu, setShowExportMenu] = useState(false);
+    const [adding, setAdding] = useState(false);
 
     // Helpers for display
     const getFrequencyLabel = (days: number) => {
@@ -149,7 +151,7 @@ export const Contacts: React.FC = () => {
                             <span className={clsx("kk-chip", freq.color)}>{freq.label}</span>
                             {dayInfo && <span className={clsx("kk-chip", dayInfo.color)}>{dayInfo.label}</span>}
                         </div>
-                        <span className="text-xs text-faint">Last talked {formatDistanceToNowStrict(contact.lastContacted)} ago</span>
+                        <span className="text-xs text-faint">{lastTalkedLabel(contact)}</span>
                     </div>
                 </button>
                 <button onClick={() => togglePin(contact)} className="size-9 flex items-center justify-center rounded-full hover:bg-white" aria-label={contact.pinned ? 'Unpin' : 'Pin to favourites'}>
@@ -214,7 +216,7 @@ export const Contacts: React.FC = () => {
                 {filteredContacts.length === 0 ? (
                     <div className="text-center py-16">
                         <span className="material-symbols-outlined text-[40px] text-faint">person_search</span>
-                        <p className="text-muted mt-2">No one matches that.</p>
+                        <p className="text-muted mt-2">{contacts.length === 0 ? 'No one here yet. Tap Add to start your circle.' : 'No one matches that.'}</p>
                     </div>
                 ) : (
                     <div className="space-y-6">
@@ -234,14 +236,15 @@ export const Contacts: React.FC = () => {
                 )}
             </main>
 
-            <Link
-                to="/add-contact"
-                onClick={() => sounds.play('click')}
+            <button
+                type="button"
+                onClick={() => { sounds.play('click'); setAdding(true); }}
                 className="fixed bottom-24 right-5 md:bottom-8 md:right-8 z-40 kk-btn-primary h-14 px-5 shadow-lift"
             >
                 <span className="material-symbols-outlined text-[24px]">person_add</span>
                 <span className="text-sm">Add</span>
-            </Link>
+            </button>
+            {adding && <AddSheet onClose={() => setAdding(false)} />}
 
             {selectedContactId && <ConnectModal contactId={selectedContactId} onClose={() => setSelectedContactId(null)} />}
         </div>

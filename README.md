@@ -74,6 +74,13 @@ export default defineConfig([
 # kinkeep
 
 
+## Unreleased — simpler adding
+
+- **Adding people:** choose them from the phone (Chrome on Android), set how often on one review screen, done. It replaces the four-page intro and the six frequency screens.
+- **New people** show "Not talked yet", and first check-ins are spread out at two a day.
+- **Fixes:** people without a last name can be saved; the same person isn't added twice; WhatsApp and Telegram links work for numbers saved without a country code (asks for your home country once, editable in Settings).
+- **Tests:** `npm test`.
+
 ## v1.1 — Jewel Box redesign (Nov 2026)
 
 - **New look:** light mode only, jewel tones (emerald accent; sapphire, amethyst, topaz, ruby, turquoise, onyx for categories), one font (Outfit), hairlines instead of glass and glows. Follows the Quiet Precision rules from the `web-design-cisco` skill.

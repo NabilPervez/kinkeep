@@ -3,11 +3,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import clsx from 'clsx';
-import { formatDistanceToNowStrict, format } from 'date-fns';
+import { format } from 'date-fns';
 import { getDaysUntilBirthday } from '../utils/sorting';
 import { TEMPLATE_CATEGORIES, CONVERSATION_STARTERS, SNOOZE_OPTIONS } from '../constants';
 import { logInteraction, CHANNEL_LABEL } from '../utils/interactions';
+import { lastTalkedLabel } from '../utils/dateUtils';
+import { cleanNumber, getHomeCountry, guessCountry, needsCountry, setHomeCountry, toInternationalDigits, type CountryCode } from '../utils/phone';
 import { Avatar } from './Avatar';
+import { CountrySelect } from './CountrySelect';
 import { sounds } from '../utils/sounds';
 import type { Interaction } from '../types';
 
@@ -46,12 +49,14 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     const [note, setNote] = useState('');
     const [starterIdx, setStarterIdx] = useState(() => Math.floor(Math.random() * CONVERSATION_STARTERS.length));
     const [templateFilter, setTemplateFilter] = useState<string>('all');
-    const [sheet, setSheet] = useState<null | 'email' | 'snooze'>(null);
+    const [sheet, setSheet] = useState<null | 'email' | 'snooze' | 'country'>(null);
+    const [country, setCountry] = useState<CountryCode | undefined>(() => getHomeCountry() ?? guessCountry(navigator.language));
+    const [pendingApp, setPendingApp] = useState<'whatsapp' | 'telegram'>('whatsapp');
     const [toast, setToast] = useState<string | null>(null);
 
     useEffect(() => {
         if (!toast) return;
-        const t = setTimeout(() => setToast(null), 1800);
+        const t = setTimeout(() => setToast(null), 3000);
         return () => clearTimeout(t);
     }, [toast]);
 
@@ -67,7 +72,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     const personalise = (t: string) => t.split('{NAME}').join(contact.firstName);
     const filteredTemplates = sortedTemplates.filter(t => templateFilter === 'all' || t.category === templateFilter);
     const usedCats = ['all', ...Array.from(new Set(templates.map(t => t.category)))];
-    const phone = contact.phoneNumber?.replace(/[^0-9+]/g, '') || '';
+    const phone = cleanNumber(contact.phoneNumber || '');
     const hasPhone = phone.length > 0;
     const history = contact.interactions || [];
 
@@ -87,13 +92,29 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     const handleSendVia = (app: 'sms' | 'whatsapp' | 'telegram' | 'email' | 'call', provider: 'default' | 'gmail' | 'yahoo' = 'default') => {
         const text = message;
         let uri = '';
+        let digits: string | null = null;
+        if (app === 'whatsapp' || app === 'telegram') {
+            // Both need the full international number. Ask once which country local numbers belong to.
+            const home = getHomeCountry();
+            if (needsCountry(contact.phoneNumber) && !home) {
+                setPendingApp(app);
+                setSheet('country');
+                return;
+            }
+            digits = toInternationalDigits(contact.phoneNumber, home);
+            if (!digits) {
+                setSheet(null);
+                setToast('That number looks incomplete. Tap the pencil to fix it.');
+                return;
+            }
+        }
         switch (app) {
             case 'whatsapp':
-                uri = `https://wa.me/${phone.replace('+', '')}?text=${encodeURIComponent(text)}`;
+                uri = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
                 break;
             case 'telegram':
                 navigator.clipboard?.writeText(text);
-                uri = `https://t.me/${phone.startsWith('+') ? phone : '+' + phone}`;
+                uri = `https://t.me/+${digits}`;
                 alert('Message copied. Paste it in Telegram (it can’t pre-fill).');
                 break;
             case 'email': {
@@ -109,7 +130,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                 break;
             case 'sms':
             default:
-                uri = `sms:${contact.phoneNumber}?body=${encodeURIComponent(text)}`;
+                uri = `sms:${phone}?body=${encodeURIComponent(text)}`;
         }
         finish(app, uri);
     };
@@ -158,7 +179,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                     <div className="flex gap-2 mt-0.5 flex-wrap">
                         {isBirthdayUpcoming && <span className="kk-chip bg-gem-ruby-soft text-gem-ruby">🎂 Birthday soon</span>}
                         {contact.snoozedUntil && contact.snoozedUntil > Date.now() && <span className="kk-chip bg-raised text-muted">Snoozed</span>}
-                        <span className="text-xs text-faint self-center">Last talked {formatDistanceToNowStrict(contact.lastContacted)} ago</span>
+                        <span className="text-xs text-faint self-center">{lastTalkedLabel(contact)}</span>
                     </div>
                 </div>
                 {!contact.isSystem && (
@@ -293,13 +314,24 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                     <>
                         <div className="fixed inset-0 bg-ink/20 z-40" onClick={() => setSheet(null)} />
                         <div className="absolute bottom-full mb-2 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-96 z-50 bg-white rounded-2xl border border-hairline shadow-lift p-3">
-                            <p className="text-sm font-medium text-center py-1 mb-1">{sheet === 'email' ? 'Send email with' : 'Remind me again'}</p>
+                            <p className="text-sm font-medium text-center py-1 mb-1">{{ email: 'Send email with', snooze: 'Show me again', country: 'Which country are your contacts’ numbers from?' }[sheet]}</p>
                             {sheet === 'email' ? (
                                 <div className="flex flex-col gap-1">
                                     {([['default', 'Default mail app'], ['gmail', 'Gmail'], ['yahoo', 'Yahoo Mail']] as const).map(([p, l]) => (
                                         <button key={p} onClick={() => handleSendVia('email', p)} className="kk-row rounded-xl px-3 py-3 hover:bg-raised text-sm font-medium">{l}</button>
                                     ))}
                                     {hasPhone && <button onClick={() => handleSendVia('telegram')} className="kk-row rounded-xl px-3 py-3 hover:bg-raised text-sm font-medium">Telegram instead</button>}
+                                </div>
+                            ) : sheet === 'country' ? (
+                                <div className="flex flex-col gap-3">
+                                    <p className="text-sm text-muted text-center">{contact.firstName}’s number has no country code, and {pendingApp === 'whatsapp' ? 'WhatsApp' : 'Telegram'} needs one. We’ll only ask once.</p>
+                                    <CountrySelect value={country} onChange={setCountry} />
+                                    <button
+                                        type="button"
+                                        disabled={!country}
+                                        onClick={() => { if (country) { setHomeCountry(country); handleSendVia(pendingApp); } }}
+                                        className="kk-btn-primary h-11 text-sm disabled:opacity-40"
+                                    >Continue</button>
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-3 gap-2">

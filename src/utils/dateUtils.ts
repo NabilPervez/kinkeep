@@ -1,6 +1,10 @@
+import { addDays, differenceInCalendarDays, formatDistanceStrict, isSameDay, startOfDay } from 'date-fns';
 import type { Contact } from '../types';
 
-export const getNextDueDate = (contact: Contact): number => {
+export const getNextDueDate = (contact: Contact, now: number = Date.now()): number => {
+    // Not talked yet: use the planned first check-in, or today for people added before plans existed.
+    if (!contact.lastContacted) return contact.firstDueAt ?? now;
+
     const baseDueDate = contact.lastContacted + (contact.frequencyDays * 86400000);
 
     if (contact.preferredDayOfWeek === undefined || contact.preferredDayOfWeek === null) {
@@ -33,6 +37,32 @@ export const getNextDueDate = (contact: Contact): number => {
     // This effectively resets the rhythm to the preferred day.
 
     return baseDueDate + (daysToAdd * 86400000);
+};
+
+export const lastTalkedLabel = (contact: Contact, now: number = Date.now()): string => {
+    if (!contact.lastContacted) return 'Not talked yet';
+    if (isSameDay(contact.lastContacted, now)) return 'Talked today';
+    return `Last talked ${formatDistanceStrict(contact.lastContacted, now)} ago`;
+};
+
+const FIRST_CHECK_INS_PER_DAY = 2;
+
+/** Spreads new people over the coming days so they aren't all due at once. */
+export const planFirstCheckIns = (people: Contact[], existing: Contact[], now: number = Date.now()): Contact[] => {
+    const perDay = new Map<number, number>();
+    const book = (day: number) => perDay.set(day, (perDay.get(day) ?? 0) + 1);
+
+    existing.filter(c => !c.lastContacted && c.firstDueAt)
+        .forEach(c => book(Math.max(0, differenceInCalendarDays(c.firstDueAt!, now))));
+
+    const firstDueAt = new Map<string, number>();
+    [...people].sort((a, b) => a.frequencyDays - b.frequencyDays).forEach(c => {
+        let day = 0;
+        while (day < c.frequencyDays && (perDay.get(day) ?? 0) >= FIRST_CHECK_INS_PER_DAY) day++;
+        book(day);
+        firstDueAt.set(c.id, addDays(startOfDay(now), day).getTime());
+    });
+    return people.map(c => ({ ...c, firstDueAt: firstDueAt.get(c.id) }));
 };
 
 export const isOverdue = (contact: Contact): boolean => {

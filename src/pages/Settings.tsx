@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { db } from '../db/db';
 import { useNavigate } from 'react-router-dom';
+import { CountrySelect } from '../components/CountrySelect';
+import { getHomeCountry, setHomeCountry } from '../utils/phone';
 
 export const Settings: React.FC = () => {
     const navigate = useNavigate();
+    const [country, setCountry] = useState(getHomeCountry);
 
     const handleExport = async () => {
         const contacts = await db.contacts.toArray();
@@ -81,9 +84,15 @@ export const Settings: React.FC = () => {
                     <h2 className="kk-eyebrow mb-2">Tools</h2>
                     <div className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">
                         <Row icon="calendar_month" gem="emerald" title="Outreach planner" sub="Schedule everyone in minutes" onClick={() => navigate('/planning')} />
-                        <Row icon="upload_file" gem="sapphire" title="Import contacts" sub="From a CSV or vCard file" onClick={() => navigate('/import')} />
+                        <Row icon="upload_file" gem="sapphire" title="Add people" sub="From your phone or a contacts file" onClick={() => navigate('/import')} />
                         <Row icon="chat_bubble" gem="amethyst" title="Message templates" sub="Write once, personalise forever" onClick={() => navigate('/templates')} />
                     </div>
+                </section>
+
+                <section>
+                    <h2 className="kk-eyebrow mb-2">Home country</h2>
+                    <CountrySelect value={country} onChange={code => { setHomeCountry(code); setCountry(code); }} />
+                    <p className="text-sm text-muted mt-2">WhatsApp needs this for numbers saved without a country code.</p>
                 </section>
 
                 <section>

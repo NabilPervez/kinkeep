@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { sortContacts, getDaysUntilBirthday } from '../utils/sorting';
@@ -7,9 +6,10 @@ import clsx from 'clsx';
 import { ConnectModal } from '../components/ConnectModal';
 import { Onboarding } from '../components/Onboarding';
 import { Avatar } from '../components/Avatar';
-import { getNextDueDate } from '../utils/dateUtils';
+import { AddPeopleActions } from '../components/AddPeopleActions';
+import { getNextDueDate, lastTalkedLabel } from '../utils/dateUtils';
 import { sounds } from '../utils/sounds';
-import { format, differenceInCalendarDays, isToday, isTomorrow, formatDistanceToNowStrict, startOfWeek } from 'date-fns';
+import { format, differenceInCalendarDays, isToday, isTomorrow, startOfWeek } from 'date-fns';
 import type { Contact } from '../types';
 import { CATEGORIES } from '../constants';
 
@@ -68,9 +68,6 @@ export const Dashboard: React.FC = () => {
         if (diff < 7) return format(due, 'EEEE');
         return format(due, 'MMM d');
     };
-
-    const lastTalked = (c: Contact) =>
-        isToday(c.lastContacted) ? 'Talked today' : `Last talked ${formatDistanceToNowStrict(c.lastContacted)} ago`;
 
     const open = (id: string) => { setSelectedContactId(id); sounds.play('click'); };
 
@@ -133,11 +130,8 @@ export const Dashboard: React.FC = () => {
                     <div className="mt-10 text-center">
                         <span className="material-symbols-outlined text-[48px] text-gem-emerald">diversity_1</span>
                         <h2 className="text-xl font-semibold mt-3">Start your circle.</h2>
-                        <p className="text-muted mt-1 max-w-[34ch] mx-auto">Add the people you want to stay close to. We'll remind you when it's time.</p>
-                        <div className="flex gap-2 justify-center mt-6">
-                            <Link to="/add-contact" className="kk-btn-primary px-5 py-3">Add a person</Link>
-                            <Link to="/import" className="kk-btn-ghost px-5 py-3">Import</Link>
-                        </div>
+                        <p className="text-muted mt-1 max-w-[34ch] mx-auto">Add the people you want to stay close to. Open KinKeep any day to see who’s next.</p>
+                        <div className="mt-6 max-w-sm mx-auto"><AddPeopleActions /></div>
                     </div>
                 ) : (
                     <>
@@ -155,7 +149,7 @@ export const Dashboard: React.FC = () => {
                                         <Avatar contact={focusContact} size={72} ring />
                                         <div className="min-w-0">
                                             <h2 className="text-2xl font-semibold truncate">{focusContact.firstName} <span className="text-white/60">{focusContact.lastName}</span></h2>
-                                            <p className="text-sm text-white/75 mt-0.5">{lastTalked(focusContact)}</p>
+                                            <p className="text-sm text-white/75 mt-0.5">{lastTalkedLabel(focusContact)}</p>
                                         </div>
                                     </div>
                                     {focusContact.interactions?.find(i => i.note)?.note && (
@@ -193,7 +187,7 @@ export const Dashboard: React.FC = () => {
                                                         <div className="font-medium truncate">{c.firstName} {c.lastName}</div>
                                                         <div className="flex items-center gap-2 mt-0.5 min-w-0">
                                                             <span className={clsx("kk-chip", cat.colorClass)}>{cat.label}</span>
-                                                            <span className="text-xs text-faint truncate">{lastTalked(c)}</span>
+                                                            <span className="text-xs text-faint truncate">{lastTalkedLabel(c)}</span>
                                                         </div>
                                                     </div>
                                                     {isToday(c.lastContacted)
