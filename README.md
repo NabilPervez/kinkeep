@@ -76,6 +76,8 @@ export default defineConfig([
 
 ## v1.3 — fresh start
 
+- **1.3.1, adding people:** new people show at the top of People as soon as they're saved, big selections load in parts, and an update can no longer reload the app while you're adding someone. Contact files from Samsung phones keep accented and Arabic names.
+
 - When eight or more people are due, Today offers to spread them out at 2, 3 or 5 a day. "Last talked" doesn't change, and it can be undone.
 
 ## v1.2 — messages that sound like you

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { db } from '../db/db';
 import { parseCSV, parseVCF } from '../utils/fileParser';
+import { holdUpdates } from '../utils/updates';
 import { fromContact, fromPicked, splitDuplicates, type NewPerson, type PickedContact } from '../utils/newPeople';
 
 /** Passed to /import through the router. */
@@ -33,6 +34,7 @@ export const AddPeopleActions: React.FC<{ showTypeIn?: boolean }> = ({ showTypeI
     const fileId = useId();
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [picking, setPicking] = useState<string | null>(null); // what the phone button says meanwhile
     const canPick = Boolean(phoneContacts());
 
     const review = async (people: NewPerson[], source: ReviewState['source']) => {
@@ -42,13 +44,26 @@ export const AddPeopleActions: React.FC<{ showTypeIn?: boolean }> = ({ showTypeI
 
     const pickFromPhone = async () => {
         setError(null);
+        setPicking('Opening your contacts…');
+        const release = holdUpdates();
         try {
             const picked = await phoneContacts()!.select(['name', 'tel', 'email'], { multiple: true });
-            if (picked.length > 0) await review(fromPicked(picked), 'phone');
+            const found = fromPicked(picked);
+            if (found.length > 0) {
+                setPicking(`Loading ${found.length} ${found.length === 1 ? 'person' : 'people'}…`);
+                await review(found, 'phone');
+                return; // this button goes away when the next screen is ready
+            }
+            if (picked.length > 0) setError('Those contacts have no name or number. Choose someone else.');
         } catch (err) {
             console.error(err);
-            setError('Your contacts didn’t open. Try again, or type someone in.');
+            setError(err instanceof DOMException && err.name === 'InvalidStateError'
+                ? 'Your contacts are already open. If you can’t see them, close KinKeep and open it again.'
+                : 'Your contacts didn’t open. Try a contacts file, or type someone in.');
+        } finally {
+            release();
         }
+        setPicking(null);
     };
 
     const importFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,7 +88,7 @@ export const AddPeopleActions: React.FC<{ showTypeIn?: boolean }> = ({ showTypeI
             {canPick && (
                 <button type="button" onClick={pickFromPhone} className="kk-btn-primary w-full h-14 text-base">
                     <span className="material-symbols-outlined" aria-hidden>contacts</span>
-                    Choose from my phone
+                    <span role="status">{picking ?? 'Choose from my phone'}</span>
                 </button>
             )}
             {showTypeIn && (

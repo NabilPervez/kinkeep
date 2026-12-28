@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useHoldUpdates } from '../utils/updates';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import clsx from 'clsx';
@@ -57,6 +58,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     const [country, setCountry] = useState<CountryCode | undefined>(() => getHomeCountry() ?? guessCountry(navigator.language));
     const [pendingApp, setPendingApp] = useState<'whatsapp' | 'telegram'>('whatsapp');
     const [toast, setToast] = useState<string | null>(null);
+    useHoldUpdates();
 
     useEffect(() => {
         if (!toast) return;

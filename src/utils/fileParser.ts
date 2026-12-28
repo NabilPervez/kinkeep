@@ -67,6 +67,16 @@ export const parseCSV = (file: File): Promise<ParseResult> => {
     });
 };
 
+// Samsung and older Android phones write non-English letters as =C3=A9.
+const decodeQuotedPrintable = (text: string): string => {
+    const bytes = text.replace(/=([0-9A-F]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bytes, ch => ch.charCodeAt(0)));
+    } catch {
+        return text;
+    }
+};
+
 export const parseVCF = async (file: File): Promise<ParseResult> => {
     let text = '';
     try {
@@ -79,7 +89,7 @@ export const parseVCF = async (file: File): Promise<ParseResult> => {
     const errors: string[] = [];
 
     // Normalize line endings
-    const normalizedText = text.replace(/\r\n/g, '\n');
+    const normalizedText = text.replace(/\r\n/g, '\n').replace(/=\n(?==[0-9A-F]{2})/gi, ''); // rejoin split encoded lines
 
     // Split by BEGIN:VCARD
     const cards = normalizedText.split('BEGIN:VCARD');
@@ -96,7 +106,11 @@ export const parseVCF = async (file: File): Promise<ParseResult> => {
         let fn = '';
 
         for (const line of lines) {
-            const trimmed = line.trim();
+            let trimmed = line.trim();
+            if (/^[^:]*ENCODING=QUOTED-PRINTABLE/i.test(trimmed)) {
+                const colon = trimmed.indexOf(':');
+                trimmed = trimmed.slice(0, colon + 1) + decodeQuotedPrintable(trimmed.slice(colon + 1));
+            }
             if (!trimmed) continue;
 
             // Handle N field

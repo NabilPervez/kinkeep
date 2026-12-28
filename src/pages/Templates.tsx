@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useHoldUpdates } from '../utils/updates';
 import { db } from '../db/db';
 import { v4 as uuidv4 } from 'uuid';
 import clsx from 'clsx';
@@ -12,6 +13,7 @@ export const Templates: React.FC = () => {
     const navigate = useNavigate();
     const [filter, setFilter] = useState<string>('all');
     const fileInputRef = useRef<HTMLInputElement>(null);
+    useHoldUpdates();
 
     // Simple state for creating new template (inline or modal? let's do inline for simplicity)
     // Standard Edit/Create State

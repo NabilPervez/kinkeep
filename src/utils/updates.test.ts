@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkForUpdate } from './updates';
+import { checkForUpdate, safeToSwitch } from './updates';
 
 type Worker = { state: string; addEventListener: (e: string, f: () => void) => void; go: (s: string) => void };
 const worker = (): Worker => {
@@ -40,4 +40,16 @@ describe('checkForUpdate', () => {
         expect(await checkForUpdate(reg({ update: async () => { throw new TypeError('offline'); } }), () => {})).toBe('failed');
         expect(await checkForUpdate(undefined, () => {})).toBe('failed');
     });
+});
+
+describe('safeToSwitch', () => {
+    const now = { ready: true, busy: false, hidden: false, touched: false };
+    it('switches straight away when the app has just opened', () => expect(safeToSwitch(now)).toBe(true));
+    it('waits while you are using the app', () => expect(safeToSwitch({ ...now, touched: true })).toBe(false));
+    it('switches once you leave the app', () => expect(safeToSwitch({ ...now, touched: true, hidden: true })).toBe(true));
+    it('never switches while you are adding people or writing', () => {
+        expect(safeToSwitch({ ...now, busy: true })).toBe(false);
+        expect(safeToSwitch({ ...now, busy: true, touched: true, hidden: true })).toBe(false);
+    });
+    it('does nothing without a new version', () => expect(safeToSwitch({ ...now, ready: false })).toBe(false));
 });

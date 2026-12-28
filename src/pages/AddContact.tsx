@@ -4,6 +4,7 @@ import { db } from '../db/db';
 import { v4 as uuidv4 } from 'uuid';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { sounds } from '../utils/sounds';
+import { useHoldUpdates } from '../utils/updates';
 import clsx from 'clsx';
 import { planFirstCheckIns } from '../utils/dateUtils';
 import { displayName, fromContact, splitDuplicates } from '../utils/newPeople';
@@ -30,6 +31,7 @@ export const AddContact: React.FC = () => {
     });
 
     const [error, setError] = useState<string | null>(null);
+    useHoldUpdates();
 
     // Populate form when data loads
     useEffect(() => {
@@ -80,6 +82,9 @@ export const AddContact: React.FC = () => {
                 return;
             }
             await db.contacts.bulkAdd(planFirstCheckIns([contact], existing));
+            sounds.play('success');
+            navigate('/contacts', { replace: true, state: { added: [contact.id] } });
+            return;
         }
         sounds.play('success');
         navigate(-1); // Go back

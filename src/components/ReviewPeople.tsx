@@ -6,6 +6,7 @@ import { FREQUENCIES } from '../constants';
 import { planFirstCheckIns } from '../utils/dateUtils';
 import { displayName, splitDuplicates } from '../utils/newPeople';
 import { sounds } from '../utils/sounds';
+import { useHoldUpdates } from '../utils/updates';
 import type { ReviewState } from './AddPeopleActions';
 
 const QUICK_RHYTHMS = [
@@ -14,6 +15,7 @@ const QUICK_RHYTHMS = [
     { days: 90, label: 'Every few months' },
 ];
 const SEARCH_FROM = 12; // short lists don't need a search box
+const PAGE = 40; // drawing hundreds of rows at once makes phones stall
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
@@ -25,6 +27,8 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
     // People picked on the phone were already chosen one by one. A file is usually a whole address book.
     const [chosen, setChosen] = useState(() => new Set(source === 'phone' ? fresh.map(p => p.contact.id) : []));
     const [search, setSearch] = useState('');
+    const [shown, setShown] = useState(PAGE);
+    useHoldUpdates();
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -48,9 +52,14 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
             const existing = await db.contacts.toArray();
             // Check again: going back to this screen after saving must not add everyone twice.
             const toAdd = splitDuplicates(picked, existing).fresh.map(p => p.contact);
+            if (toAdd.length === 0) {
+                setError('Everyone you chose is already in your circle.');
+                setSaving(false);
+                return;
+            }
             await db.contacts.bulkAdd(planFirstCheckIns(toAdd, existing));
             sounds.play('success');
-            navigate('/', { replace: true });
+            navigate('/contacts', { replace: true, state: { added: toAdd.map(c => c.id) } });
         } catch (err) {
             console.error(err);
             setError('They weren’t saved. Your phone may be low on storage. Try again.');
@@ -93,7 +102,7 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
 
                 {visible.length === 0 ? <p className="text-muted text-center py-8">No one matches that.</p> : (
                     <ul className="border border-hairline rounded-2xl divide-y divide-hairline">
-                        {visible.map(({ contact, phones }) => {
+                        {visible.slice(0, shown).map(({ contact, phones }) => {
                             const name = displayName(contact);
                             const on = chosen.has(contact.id);
                             return (
@@ -133,6 +142,12 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
                     </ul>
                 )}
 
+                {visible.length > shown && (
+                    <button type="button" onClick={() => setShown(n => n + PAGE)} className="kk-btn-ghost w-full h-12 text-sm">
+                        Show more ({visible.length - shown} left)
+                    </button>
+                )}
+
                 {skipped.length > 0 && (
                     <p className="text-sm text-muted">
                         Already in your circle: {skipped.slice(0, 3).map(p => displayName(p.contact)).join(', ')}{skipped.length > 3 && ` and ${skipped.length - 3} more`}.
@@ -143,7 +158,7 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
             <div className="sticky bottom-0 bg-white border-t border-hairline px-4 sm:px-6 py-3">
                 {error && <p role="alert" className="text-sm text-gem-ruby mb-2">{error}</p>}
                 <button type="button" onClick={save} disabled={chosen.size === 0 || saving} className="kk-btn-primary w-full h-14 text-base disabled:opacity-40">
-                    {chosen.size === 0 ? 'Choose who to add' : `Add ${people(chosen.size)}`}
+                    {saving ? `Adding ${people(chosen.size)}…` : chosen.size === 0 ? 'Choose who to add' : `Add ${people(chosen.size)}`}
                 </button>
             </div>
         </>

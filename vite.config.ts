@@ -32,8 +32,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // src/utils/updates.ts does it, so a reload never interrupts you
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-48.png', 'privacy.html'],
       workbox: {
+        // New versions take over by themselves (not automatic with injectRegister off)
+        skipWaiting: true,
+        clientsClaim: true,
         navigateFallbackDenylist: [/^\/privacy\.html$/, /^\/\.well-known\//],
         runtimeCaching: googleFonts,
       },

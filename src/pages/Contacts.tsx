@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ConnectModal } from '../components/ConnectModal'; // Re-use this for quick access
 import type { Contact } from '../types';
 import { sounds } from '../utils/sounds';
@@ -14,6 +14,7 @@ import { lastTalkedLabel } from '../utils/dateUtils';
 
 export const Contacts: React.FC = () => {
     const navigate = useNavigate();
+    const addedIds = (useLocation().state as { added?: string[] } | null)?.added ?? [];
     const [search, setSearch] = useState('');
     const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
     const [filterCategory, setFilterCategory] = useState<string>('all');
@@ -129,6 +130,7 @@ export const Contacts: React.FC = () => {
         setShowExportMenu(false);
     };
 
+    const justAdded = contacts.filter(c => addedIds.includes(c.id));
     const pinned = filteredContacts.filter(c => c.pinned);
     const togglePin = (c: Contact) => { db.contacts.update(c.id, { pinned: !c.pinned }); sounds.play('pop'); };
     const selectCls = "px-3 py-2 rounded-full glass-input text-sm font-medium text-muted outline-none shrink-0";
@@ -220,6 +222,15 @@ export const Contacts: React.FC = () => {
                     </div>
                 ) : (
                     <div className="space-y-6">
+                        {justAdded.length > 0 && !search && (
+                            <section>
+                                <div role="status" className="rounded-2xl bg-gem-emerald-soft px-4 py-3 mb-2">
+                                    <p className="font-medium">{justAdded.length} {justAdded.length === 1 ? 'person' : 'people'} added</p>
+                                    <p className="text-sm text-muted">They’ll come up on Today a couple at a time.</p>
+                                </div>
+                                <ul className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">{justAdded.map(renderRow)}</ul>
+                            </section>
+                        )}
                         {pinned.length > 0 && !search && (
                             <section>
                                 <h3 className="kk-eyebrow mb-2 text-gem-topaz">Favourites</h3>
