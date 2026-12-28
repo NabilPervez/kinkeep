@@ -5,12 +5,14 @@ import { db } from '../db/db';
 import clsx from 'clsx';
 import { format } from 'date-fns';
 import { getDaysUntilBirthday } from '../utils/sorting';
-import { TEMPLATE_CATEGORIES, CONVERSATION_STARTERS, SNOOZE_OPTIONS } from '../constants';
+import { TEMPLATE_CATEGORIES, SNOOZE_OPTIONS } from '../constants';
 import { logInteraction, CHANNEL_LABEL } from '../utils/interactions';
 import { lastTalkedLabel } from '../utils/dateUtils';
 import { cleanNumber, getHomeCountry, guessCountry, needsCountry, setHomeCountry, toInternationalDigits, type CountryCode } from '../utils/phone';
 import { Avatar } from './Avatar';
 import { CountrySelect } from './CountrySelect';
+import { MessageIdeas } from './MessageIdeas';
+import { lastNote, type Idea } from '../utils/messageIdeas';
 import { sounds } from '../utils/sounds';
 import type { Interaction } from '../types';
 
@@ -47,7 +49,9 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
     const [message, setMessage] = useState('');
     const [note, setNote] = useState('');
-    const [starterIdx, setStarterIdx] = useState(() => Math.floor(Math.random() * CONVERSATION_STARTERS.length));
+    const [lineId, setLineId] = useState<string>();       // the idea this message started from
+    const [edited, setEdited] = useState(false);
+    const [replaced, setReplaced] = useState<{ message: string; lineId?: string } | null>(null);
     const [templateFilter, setTemplateFilter] = useState<string>('all');
     const [sheet, setSheet] = useState<null | 'email' | 'snooze' | 'country'>(null);
     const [country, setCountry] = useState<CountryCode | undefined>(() => getHomeCountry() ?? guessCountry(navigator.language));
@@ -75,15 +79,31 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     const phone = cleanNumber(contact.phoneNumber || '');
     const hasPhone = phone.length > 0;
     const history = contact.interactions || [];
+    const remembered = lastNote(contact);
 
-    const pickTemplate = (id: string, text: string) => {
-        setSelectedTemplateId(id);
-        setMessage(personalise(text));
+    // Fills the message box. If that replaces something you wrote yourself, offer it back.
+    const fill = (text: string, from: { lineId?: string; templateId?: string }) => {
+        setReplaced(edited && message.trim() ? { message, lineId } : null);
+        setMessage(text);
+        setLineId(from.lineId);
+        setSelectedTemplateId(from.templateId ?? null);
+        setEdited(false);
         sounds.play('pop');
+    };
+    const pickTemplate = (id: string, text: string) => fill(personalise(text), { templateId: id });
+    const pickIdea = (idea: Idea) => fill(idea.text, { lineId: idea.id });
+    const undoFill = () => {
+        if (!replaced) return;
+        setMessage(replaced.message);
+        setLineId(replaced.lineId);
+        setSelectedTemplateId(null);
+        setEdited(true);
+        setReplaced(null);
     };
 
     const finish = async (channel: Interaction['channel'], uri?: string) => {
-        await logInteraction(contact.id, channel, note);
+        const sentText = channel !== 'call' && channel !== 'manual';
+        await logInteraction(contact.id, channel, note, sentText ? { message, lineId } : undefined);
         sounds.play('success');
         if (uri) window.location.assign(uri);
         onClose();
@@ -150,14 +170,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
         onClose();
     };
 
-    const nextStarter = () => {
-        const i = (starterIdx + 1) % CONVERSATION_STARTERS.length;
-        setStarterIdx(i);
-        setSelectedTemplateId(null);
-        setMessage(personalise(CONVERSATION_STARTERS[i]));
-        sounds.play('pop');
-    };
-
     const channelBtn = (opts: { icon: string; label: string; onClick: () => void; disabled?: boolean; tone: string }) => (
         <button
             onClick={opts.onClick}
@@ -170,7 +182,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     );
 
     return (
-        <div className="fixed inset-0 z-[1000] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`Reach out to ${contact.firstName}`}>
+        <div className="kk-screen fixed inset-0 z-[1000] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`Reach out to ${contact.firstName}`}>
             {/* Header */}
             <div className="flex items-center gap-3 px-4 sm:px-6 pt-10 pb-4 border-b border-hairline">
                 <Avatar contact={contact} size={48} />
@@ -195,12 +207,12 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
             <div className="flex-1 overflow-y-auto no-scrollbar">
                 <div className="max-w-xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-6 pb-72">
                     {/* Memory jogger */}
-                    {(contact.notes || history.some(h => h.note)) && (
+                    {(contact.notes || remembered) && (
                         <section className="rounded-2xl bg-gem-topaz-soft border border-gem-topaz/15 p-4">
                             <p className="text-xs font-medium text-gem-topaz flex items-center gap-1">
                                 <span className="material-symbols-outlined text-[16px]">lightbulb</span> Remember
                             </p>
-                            {history.find(h => h.note) && <p className="text-sm mt-1"><span className="text-muted">Last time: </span>{history.find(h => h.note)!.note}</p>}
+                            {remembered && <p className="text-sm mt-1"><span className="text-muted">Last time: </span>{remembered.text}</p>}
                             {contact.notes && <p className="text-sm mt-1 text-muted">{contact.notes}</p>}
                         </section>
                     )}
@@ -209,24 +221,29 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                     <section>
                         <div className="flex items-center justify-between mb-2">
                             <label htmlFor="kk-msg" className="kk-eyebrow">Your message</label>
-                            <button onClick={nextStarter} className="kk-chip bg-gem-amethyst-soft text-gem-amethyst py-1 hover:bg-gem-amethyst/15">
-                                <span className="material-symbols-outlined text-[16px]">shuffle</span> Need an opener?
-                            </button>
+                            {replaced && <button type="button" onClick={undoFill} className="text-sm font-medium text-gem-emerald">Bring back what I wrote</button>}
                         </div>
                         <textarea
                             id="kk-msg"
                             value={message}
-                            onChange={e => { setMessage(e.target.value); setSelectedTemplateId(null); }}
-                            placeholder={`Write to ${contact.firstName}, pick a template, or tap “Need an opener?”`}
-                            rows={4}
+                            onChange={e => {
+                                setMessage(e.target.value);
+                                setSelectedTemplateId(null);
+                                setEdited(true);
+                                if (!e.target.value.trim()) setLineId(undefined);
+                            }}
+                            placeholder={contact.isSystem ? 'Write your message' : `Write to ${contact.firstName}, or start from an idea below`}
+                            rows={3}
                             className="w-full rounded-2xl glass-input p-4 text-base leading-relaxed resize-none"
                         />
                     </section>
 
+                    {!contact.isSystem && <MessageIdeas contact={contact} pickedId={lineId} onPick={pickIdea} />}
+
                     {/* Templates */}
-                    <section>
+                    {templates.length > 0 && <section>
                         <div className="flex items-center justify-between gap-3 mb-2">
-                            <p className="kk-eyebrow shrink-0">Templates</p>
+                            <p className="kk-eyebrow shrink-0">Your templates</p>
                             <div className="flex gap-1.5 overflow-x-auto no-scrollbar min-w-0">
                                 {usedCats.map(cat => (
                                     <button
@@ -237,12 +254,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                                 ))}
                             </div>
                         </div>
-                        {filteredTemplates.length === 0 ? (
-                            <div className="rounded-2xl border border-dashed border-hairline p-5 text-center">
-                                <p className="text-sm text-muted">No templates yet.</p>
-                                <button onClick={() => { onClose(); navigate('/templates'); }} className="text-sm font-medium text-gem-emerald mt-1">Create one</button>
-                            </div>
-                        ) : (
                             <ul className="flex flex-col gap-2">
                                 {filteredTemplates.map(t => {
                                     const cat = TEMPLATE_CATEGORIES.find(c => c.id === t.category) || TEMPLATE_CATEGORIES[4];
@@ -263,8 +274,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                                     );
                                 })}
                             </ul>
-                        )}
-                    </section>
+                    </section>}
 
                     {/* History */}
                     {history.length > 0 && (
@@ -277,7 +287,8 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                                             <span className="font-medium">{CHANNEL_LABEL[h.channel]}</span>
                                             <span className="text-faint text-xs">{format(h.date, 'MMM d')}</span>
                                         </div>
-                                        {h.note && <p className="text-muted mt-0.5">{h.note}</p>}
+                                        {h.message && <p className="text-muted mt-0.5 line-clamp-2">“{h.message}”</p>}
+                                        {h.note && <p className="text-muted mt-0.5">Note: {h.note}</p>}
                                     </li>
                                 ))}
                             </ul>

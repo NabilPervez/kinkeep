@@ -1,7 +1,12 @@
+export type Tone = 'playful' | 'warm' | 'respectful' | 'professional';
+export type Greeting = 'hey' | 'salaam';
+
 export interface Interaction {
     date: number;             // Unix Timestamp
     channel: 'sms' | 'whatsapp' | 'email' | 'call' | 'telegram' | 'copy' | 'manual';
     note?: string;            // What you talked about
+    message?: string;         // What you sent, so suggestions can match your style
+    lineId?: string;          // The suggested line it started from, so it isn't suggested again
 }
 
 export interface Contact {
@@ -28,6 +33,9 @@ export interface Contact {
     tags: string[];           // ["Family", "Work"]
     preferredDayOfWeek?: number; // 0 = Sunday, 1 = Monday, etc.
     notes?: string;
+    tone?: Tone;                 // How you talk to them; guessed from the category until set
+    greeting?: Greeting;
+    recall?: { text: string; date: number }; // "What did you last talk about?"
     interactions?: Interaction[]; // Chat history (unindexed, newest first)
     pinned?: boolean;            // Favourites float to the top of Contacts
 

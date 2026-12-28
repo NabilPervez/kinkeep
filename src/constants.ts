@@ -69,20 +69,6 @@ export const GEM_HEX: Record<string, string> = {
     network: '#A8661A', other: '#4A5162', birthday: '#B3204A',
 };
 
-// Built-in openers so it's never awkward to start. {NAME} is replaced.
-export const CONVERSATION_STARTERS = [
-    "Hey {NAME}! You crossed my mind today. How have you been?",
-    "{NAME}! What's the best thing that happened to you this week?",
-    "Hey {NAME}, what are you looking forward to this month?",
-    "Thinking of you, {NAME}. How's everyone at home?",
-    "{NAME}, I just saw something that reminded me of you. How's life?",
-    "Hey {NAME}! Free for a quick call this week? Would love to catch up.",
-    "{NAME}, what have you been reading, watching or listening to lately?",
-    "Hey {NAME}, how did that thing you were working on turn out?",
-    "Coffee soon, {NAME}? It's been too long.",
-    "Hey {NAME}, no reason, just saying hi and hoping you're well.",
-];
-
 export const SNOOZE_OPTIONS = [
     { days: 1, label: 'Tomorrow' },
     { days: 3, label: '3 days' },
