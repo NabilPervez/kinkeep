@@ -108,7 +108,15 @@ describe('messageIdeas', () => {
     });
 
     it('leaves the name out when the contact is only a number', () => {
-        ideas(person({ firstName: '+13125550123' })).forEach(i => expect(i.text).not.toMatch(/\d|\{|,\s*[,.?!]/));
+        for (const { id: tone } of TONES) for (const round of [0, 1, 2, 3, 4]) {
+            ideas(person({ firstName: '+13125550123', tone }), { round }).forEach(i => expect(i.text).not.toMatch(/\d{3}|\{|\s[,.?!]|,\s*[,.?!]/));
+        }
+    });
+
+    it('brings in insha’Allah only for people greeted with salaam', () => {
+        const all = (c: Contact) => [0, 1, 2].flatMap(round => ideas(c, { round })).map(i => i.text).join('\n');
+        expect(all(person({ categories: ['islamic'] }))).toMatch(/insha’Allah/);
+        expect(all(person())).not.toMatch(/Allah/);
     });
 });
 
@@ -117,6 +125,19 @@ describe('the lines themselves', () => {
         for (const { id: tone } of TONES) for (const kind of ['ask', 'offer', 'hi'] as const) {
             expect(LINES.filter(l => l.group === tone && l.kind === kind).length).toBeGreaterThanOrEqual(5);
         }
+    });
+    // Nabil, 2026-12-28: warm, casual, confident, short sentences that ask how people are.
+    it.each(LINES.map(l => [l.id, l.text]))('%s is short: %s', (_, text) => {
+        const sentences = text.replace('{hi}', 'Hey Sam').split(/[.!?]+\s*/).filter(Boolean);
+        sentences.forEach(s => expect(s.split(' ').length).toBeLessThanOrEqual(9));
+        expect(sentences.length).toBeLessThanOrEqual(3);
+    });
+    it('is confident: never apologises for writing or says not to answer', () => {
+        LINES.filter(l => l.group !== 'hard').forEach(l =>
+            expect(l.text).not.toMatch(/no (need|reply)|don’t have to|whenever|carry on|just a (short|quick)|if that’s easier/i));
+    });
+    it('never says the same thing twice', () => {
+        expect(new Set(LINES.map(l => l.text)).size).toBe(LINES.length);
     });
     it('has unique ids', () => {
         expect(new Set(LINES.map(l => l.id)).size).toBe(LINES.length);
@@ -171,7 +192,7 @@ describe('replyIdeas', () => {
         expect(reply("I didn't get the job")).not.toMatch(/Congratulations/);
     });
     it.each(['ill see you friday', "I didn't get your message"])('does not read "%s" as bad news', text =>
-        expect(reply(text)).not.toMatch(/hard|a lot/));
+        expect(reply(text)).toBe(''));
     it('gives a yes, a no and a maybe to an invitation', () => {
         expect(replyIdeas('want to grab dinner friday?', person(), { now: NOW }).map(i => i.label)).toEqual(['Yes', 'Another day', 'Not sure yet']);
     });

@@ -74,6 +74,11 @@ export default defineConfig([
 # kinkeep
 
 
+## v1.4.1 — ideas that sound like me
+
+- Every message idea and reply is rewritten: warm, casual, confident, short sentences that ask how people are. The rules are at the top of `src/data/messageLines.ts`, and tests hold new lines to them.
+- People greeted with salaam also get lines with insha'Allah and a dua.
+
 ## v1.4 — calmer layout
 
 - **One layout for every screen:** a two-line title, plain rows with hairlines, one solid button. Boxes, gradients and coloured chips are gone; the category colour is on the avatar only. Rules from the `web-design-cisco` and `taste-frontend` skills.

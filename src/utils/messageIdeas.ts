@@ -5,7 +5,7 @@ export interface Idea { id: string; kind: Kind; label: string; text: string }
 export interface Topic { group: string; word: string }
 
 const DAY = 86400000;
-const KIND_LABEL: Record<Kind, string> = { ask: 'Ask', offer: 'Offer', hi: 'Just hi' };
+const KIND_LABEL: Record<Kind, string> = { ask: 'Check in', offer: 'Make a plan', hi: 'Say hi' };
 const TOPIC_MAX_AGE = 180 * DAY;
 const GENTLE_FOR = 60 * DAY; // no joking for this long after hard news
 
@@ -106,8 +106,8 @@ const greetingText = (c: Contact, learned?: string): string => {
 const write = (text: string, c: Contact, word = ''): string => {
     const name = usableName(c);
     const style = learnStyle(c.interactions ?? []);
-    let out = text.replace('{hi}', `${greetingText(c, style.greeting)}${name && ' {name}'},`).replace('{word}', word);
-    if (!name) out = out.replace(/^\{name\}[,!] ?/, '').replaceAll(', {name}', '').replace(/^\p{Ll}/u, l => l.toUpperCase());
+    let out = text.replace('{hi}', `${greetingText(c, style.greeting)}${name && ' {name}'}`).replace('{word}', word);
+    if (!name) out = out.replace(/^\{name\}[,!] ?/, '').replace(/,? \{name\}/g, '').replace(/^\p{Ll}/u, l => l.toUpperCase());
     if (style.lowercase) out = out.toLowerCase().replaceAll('allah', 'Allah').replace(/\.$/, '');
     return out.replaceAll('{name}', () => name);
 };
@@ -146,7 +146,7 @@ export const messageIdeas = (c: Contact, { now = Date.now(), round = 0, usedThis
     // Best first. Hard news and big occasions are never mixed with everyday lines.
     const groups = special === 'birthday' || special === 'eid-salaam' ? [special]
         : topic?.group === 'hard' ? ['hard']
-        : [topic?.group, special, isGap ? 'gap' : undefined, tone].filter((g): g is string => Boolean(g));
+        : [topic?.group, special, isGap ? 'gap' : undefined, greetingFor(c) === 'salaam' ? 'salaam' : undefined, tone].filter((g): g is string => Boolean(g));
     const isExclusive = groups.length === 1 && groups[0] !== tone;
 
     const poolFor = (kind: Kind): Line[] => {
@@ -180,39 +180,39 @@ const labelled = (labels: string[], texts: string[]): Reply[] => texts.map((t, i
 // First match wins: loss, then trouble, then good news, so "didn't get the job" is never congratulated.
 const REPLIES: [id: string, pattern: RegExp, replies: Reply[]][] = [
     ['loss', /\b(passed away|died|funeral|janazah|inna lillah\w*)\b/i, labelled(ASK_CARE_SPACE, [
-        'I’m so sorry, {name}. How are you holding up?',
-        'I’m so sorry, {name}. Can I call you, or come by?',
-        'I’m so sorry, {name}. No need to reply, I’m here',
+        'I’m so sorry {name}. How are you holding up?',
+        'I’m so sorry {name}. Can I call you or come by?',
+        'I’m so sorry {name}. No need to reply. I’m here',
     ])],
     ['trouble', /\b(sick|exhausted|tired|stress\w*|overwhelm\w*|struggl\w*|hospital|surgery|laid off|fired|rejected|failed|didn['’]?t get (it|in|the|accepted|picked)|worried|sad|rough|hard (day|week|month|time)|not (great|good|doing well))\b/i, labelled(ASK_CARE_SPACE, [
-        'That sounds hard. How are you holding up?',
-        'That sounds like a lot. Want to talk, or want a distraction?',
-        'That’s a lot. No need to reply, I’m around if you need me',
+        'That’s rough. How are you holding up?',
+        'That’s a lot. Want to talk? I’ll call you',
+        'That’s a lot. I’m here if you need me',
     ])],
     ['good', /\b(got (the|a) (job|offer|promotion|place)|got (in|engaged|married|accepted|promoted)|promoted|i passed|we passed|expecting|had (a|the|our) baby|great news|good news)\b/i, [
-        ['Ask', 'Congratulations! Tell me everything'],
-        ['Offer', 'Congratulations! We have to celebrate. When are you free?'],
-        ['Short', 'Congratulations, {name}! So happy for you'],
+        ['Ask', 'Congratulations! Tell me everything!'],
+        ['Offer', 'Congratulations! Let’s celebrate. When are you free?'],
+        ['Short', 'Congratulations {name}! So happy for you'],
     ]],
     ['invite', /\b(want to|wanna|let['’]?s|(are )?you free|come over|join us|up for)\b/i, [
-        ['Yes', 'Yes, I’m in. What time?'],
-        ['Another day', 'I’d love to, but I can’t that day. Could we do another one?'],
-        ['Not sure yet', 'Sounds good. Let me check and get back to you'],
+        ['Yes', 'I’m in! What time?'],
+        ['Another day', 'Can’t that day. Let’s do another one. When works?'],
+        ['Not sure yet', 'Sounds good! Let me check and get back to you'],
     ]],
     ['late', /\b(sorry .*(late|reply|replying|slow|busy|disappear\w*)|been (so |really |super )?busy)\b/i, [
-        ['Ask', 'No worries at all. How have you been?'],
-        ['Offer', 'All good. Want to catch up when things calm down?'],
-        ['Short', 'No rush, ever. Good to hear from you'],
+        ['Ask', 'No worries! How’ve you been?'],
+        ['Offer', 'All good! Let’s catch up when things slow down'],
+        ['Short', 'All good! Great to hear from you'],
     ]],
     ['thanks', /\b(thanks?|thank you|thx|jazak\w*|appreciate)\b/i, [
-        ['Ask', 'Anytime. How’s everything else?'],
-        ['Offer', 'Of course. Shout if you need anything else'],
-        ['Short', 'Anytime, {name}'],
+        ['Ask', 'Anytime! How’s everything else?'],
+        ['Offer', 'Of course! You need anything else, tell me'],
+        ['Short', 'Anytime {name}!'],
     ]],
     ['how', /\b(how (are|r) (you|u)|how['’]?s (it going|everything|life)|how have you been|what['’]?s up|wbu|hbu)\b/i, [
-        ['Ask', 'Good to hear from you! How are things with you?'],
-        ['Offer', 'Good to hear from you! Easier to tell you on a call. Free this week?'],
-        ['Short', 'Thanks for asking, {name}. Good to hear from you'],
+        ['Ask', 'Good to hear from you! How are you?'],
+        ['Offer', 'Good to hear from you! Let’s talk. Free this week?'],
+        ['Short', 'Appreciate you asking {name}! Good to hear from you'],
     ]],
 ];
 

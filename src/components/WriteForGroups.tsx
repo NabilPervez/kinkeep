@@ -10,11 +10,11 @@ import { PageHeader } from './PageHeader';
 type GroupId = Template['category'];
 
 const EXAMPLES: Record<GroupId, string> = {
-    islamic: 'Salaam {NAME}, hope you’re doing well. How’s the family?',
-    friends: 'Hey {NAME}, it’s been a while. What’s new with you?',
-    colleagues: 'Hi {NAME}, how’s work going?',
-    network: 'Hi {NAME}, what are you working on these days?',
-    other: 'Hi {NAME}, you came to mind today. How are you?',
+    islamic: 'Salaam {NAME}! How are you? How’s the family?',
+    friends: 'Hey {NAME}! How’ve you been?',
+    colleagues: 'Hi {NAME}! How’s work going?',
+    network: 'Hi {NAME}! What are you working on these days?',
+    other: 'Hi {NAME}! Decided to reach out. How are you?',
     birthday: 'Happy birthday {NAME}! Hope it’s a great one.',
 };
 
