@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { db } from '../db/db';
 import { useNavigate } from 'react-router-dom';
 import { CountrySelect } from '../components/CountrySelect';
+import { UpdateCheck } from '../components/UpdateCheck';
 import { getHomeCountry, setHomeCountry } from '../utils/phone';
 
 export const Settings: React.FC = () => {
@@ -96,6 +97,11 @@ export const Settings: React.FC = () => {
                 </section>
 
                 <section>
+                    <h2 className="kk-eyebrow mb-2">App</h2>
+                    <div className="border border-hairline rounded-2xl overflow-hidden"><UpdateCheck /></div>
+                </section>
+
+                <section>
                     <h2 className="kk-eyebrow mb-2">Backup</h2>
                     <div className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">
                         <Row icon="download" gem="turquoise" title="Export backup" sub="Save everything as a JSON file" onClick={handleExport} />
@@ -114,7 +120,7 @@ export const Settings: React.FC = () => {
 
                 <section className="pt-4 text-center">
                     <h3 className="font-semibold">KinKeep</h3>
-                    <p className="text-xs text-faint">Version 1.1.0 · Stored only on this device</p>
+                    <p className="text-xs text-faint">Version {__APP_VERSION__} · Stored only on this device</p>
                     <p className="text-sm text-muted mt-3 max-w-[34ch] mx-auto">Designed to help you stay close to the people who matter most.</p>
                     <a href="/privacy.html" className="text-sm text-gem-emerald mt-2 inline-block">Privacy</a>
                 </section>

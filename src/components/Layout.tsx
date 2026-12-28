@@ -41,7 +41,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
 
     return (
-        <div className="h-[100dvh] w-full flex flex-col md:flex-row bg-white text-ink overflow-hidden">
+        <div className="kk-screen h-[100dvh] w-full flex flex-col md:flex-row bg-white text-ink overflow-hidden">
             {/* Desktop rail */}
             <nav className="hidden md:flex w-60 shrink-0 border-r border-hairline flex-col py-8 px-4 gap-1">
                 <div className="flex items-center gap-3 mb-10 px-3">

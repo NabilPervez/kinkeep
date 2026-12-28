@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { version } from './package.json'
 
 // Google Fonts are cached so the app still renders properly offline.
 const googleFonts = [
@@ -22,6 +23,11 @@ const googleFonts = [
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Shown in Settings under "Check for updates"
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     VitePWA({

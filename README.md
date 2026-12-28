@@ -74,7 +74,17 @@ export default defineConfig([
 # kinkeep
 
 
-## Unreleased — simpler adding
+## v1.2 — messages that sound like you
+
+- **Three different ideas per person:** a question, an offer and a plain hello, matched to how you talk to them (playful, warm, respectful, professional) and greeting (Hey or Salaam).
+- **Uses what's true:** your last note, birthdays, Eid, Ramadan, Jummah and long gaps. Gentle after hard news. The wording is in `src/data/messageLines.ts`.
+- **No repeats:** a line isn't suggested twice to one person until the rest run out, or to two people in a week.
+- **Reply ideas:** paste what they wrote. It is read on the device and not saved.
+- **Android:** the tab bar stays above the phone's own buttons (`src/utils/systemBars.ts`).
+- **Updates:** Settings > Check for updates.
+- Messages you send from KinKeep are now kept in that person's history, on the device, to avoid repeats and match your style.
+
+### Simpler adding
 
 - **Adding people:** choose them from the phone (Chrome on Android), set how often on one review screen, done. It replaces the four-page intro and the six frequency screens.
 - **New people** show "Not talked yet", and first check-ins are spread out at two a day.

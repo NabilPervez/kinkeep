@@ -179,7 +179,7 @@ export const Templates: React.FC = () => {
 
     return (
 
-        <div className="flex-1 flex flex-col h-screen bg-transparent">
+        <div className="flex-1 flex flex-col bg-transparent">
             <input
                 type="file"
                 ref={fileInputRef}
@@ -290,7 +290,7 @@ export const Templates: React.FC = () => {
             {/* Create/Edit Modal - Lifted */}
             {isCreating && (
                 <div className="fixed inset-0 z-[1001] bg-ink/30 backdrop-blur-md flex items-end sm:items-center justify-center">
-                    <div className="glass-panel w-full max-w-md sm:rounded-3xl rounded-t-3xl p-6 pb-12 animate-in slide-in-from-bottom-10 fade-in-20 !bg-white/90">
+                    <div className="glass-panel w-full max-w-md sm:rounded-3xl rounded-t-3xl p-6 pb-[calc(3rem+var(--safe-bottom))] animate-in slide-in-from-bottom-10 fade-in-20 !bg-white/90">
                         <h3 className="text-xl font-semibold mb-6">
                             {templateToEdit ? 'Edit Template' : 'New Template'}
                         </h3>

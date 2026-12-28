@@ -7,8 +7,8 @@ interface OnboardingProps {
 
 /** First run: one screen that goes straight to adding people. */
 export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => (
-    <div className="fixed inset-0 z-[100] bg-white overflow-y-auto">
-        <main className="min-h-full max-w-md mx-auto px-6 pt-16 pb-8 flex flex-col">
+    <div className="kk-screen fixed inset-0 z-[100] bg-white overflow-y-auto">
+        <main className="min-h-full max-w-md mx-auto px-6 pt-16 pb-[calc(2rem+var(--safe-bottom))] flex flex-col">
             <div className="flex-1 flex flex-col justify-center">
                 <span className="material-symbols-outlined text-[48px] text-gem-emerald" aria-hidden>diversity_1</span>
                 <h1 className="text-3xl font-semibold mt-4">Stay close to your people.</h1>

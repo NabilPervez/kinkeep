@@ -239,7 +239,7 @@ export const Contacts: React.FC = () => {
             <button
                 type="button"
                 onClick={() => { sounds.play('click'); setAdding(true); }}
-                className="fixed bottom-24 right-5 md:bottom-8 md:right-8 z-40 kk-btn-primary h-14 px-5 shadow-lift"
+                className="kk-fab fixed right-5 md:right-8 z-40 kk-btn-primary h-14 px-5 shadow-lift"
             >
                 <span className="material-symbols-outlined text-[24px]">person_add</span>
                 <span className="text-sm">Add</span>
