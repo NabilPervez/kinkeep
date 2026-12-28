@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLive } from '../db/useLive';
 import { db } from '../db/db';
 import { sortContacts, getDaysUntilBirthday } from '../utils/sorting';
 import clsx from 'clsx';
@@ -8,6 +8,7 @@ import { Onboarding } from '../components/Onboarding';
 import { Avatar } from '../components/Avatar';
 import { AddPeopleActions } from '../components/AddPeopleActions';
 import { FreshStart } from '../components/FreshStart';
+import { LoadingPeople } from '../components/LoadingPeople';
 import { getNextDueDate, lastTalkedLabel } from '../utils/dateUtils';
 import { sounds } from '../utils/sounds';
 import { format, differenceInCalendarDays, isToday, isTomorrow, startOfWeek } from 'date-fns';
@@ -22,13 +23,14 @@ export const Dashboard: React.FC = () => {
     const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
     const [hasSeenOnboarding, setHasSeenOnboarding] = useState(() => localStorage.getItem('kinKeep_onboarding_done') === 'true');
 
-    const contacts = useLiveQuery(() => db.contacts.toArray()) || [];
+    const saved = useLive(() => db.contacts.toArray());
+    const contacts = saved ?? [];
 
     // Fix (Nabil, 2026-11-05): filter read the deprecated `category` field, so chips matched nothing after the v4 migration.
     const filteredByCat = contacts.filter(c => !c.isArchived && (categoryFilter === 'all' || catsOf(c).includes(categoryFilter)));
     const sortedContacts = sortContacts(filteredByCat);
 
-    const showOnboarding = contacts.length === 0 && !hasSeenOnboarding;
+    const showOnboarding = saved?.length === 0 && !hasSeenOnboarding;
 
     const handleOnboardingComplete = () => {
         sounds.play('success');
@@ -88,7 +90,7 @@ export const Dashboard: React.FC = () => {
             <header className="px-4 sm:px-6 pt-10 pb-4">
                 <p className="kk-eyebrow">{format(now, 'EEEE, MMMM d')}</p>
                 <h1 className="text-3xl font-semibold mt-1">
-                    {greeting} <span className="text-faint">{criticalContacts.length ? `${criticalContacts.length} ${criticalContacts.length === 1 ? 'person' : 'people'} to reach.` : 'You’re all caught up.'}</span>
+                    {greeting} <span className="text-faint">{!saved ? '' : criticalContacts.length ? `${criticalContacts.length} ${criticalContacts.length === 1 ? 'person' : 'people'} to reach.` : 'You’re all caught up.'}</span>
                 </h1>
 
                 {hasData && (
@@ -128,7 +130,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <main className="px-4 sm:px-6 pt-6 pb-32 flex flex-col gap-8">
-                {!hasData ? (
+                {!saved ? <LoadingPeople /> : !hasData ? (
                     <div className="mt-10 text-center">
                         <span className="material-symbols-outlined text-[48px] text-gem-emerald">diversity_1</span>
                         <h2 className="text-xl font-semibold mt-3">Start your circle.</h2>

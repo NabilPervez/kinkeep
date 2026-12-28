@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLive } from '../db/useLive';
 import { useHoldUpdates } from '../utils/updates';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
@@ -24,10 +24,10 @@ interface ConnectModalProps {
 
 export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }) => {
     const navigate = useNavigate();
-    const contactRaw = useLiveQuery(() => (contactId ? db.contacts.get(contactId) : undefined), [contactId]);
+    const contactRaw = useLive(() => (contactId ? db.contacts.get(contactId) : undefined), [contactId]);
     const isBirthdayUpcoming = contactRaw ? getDaysUntilBirthday(contactRaw.birthday) <= 7 : false;
     const contact = contactRaw ? { ...contactRaw, isBirthdayUpcoming } : undefined;
-    const templates = useLiveQuery(() => db.templates.toArray()) || [];
+    const templates = useLive(() => db.templates.toArray()) || [];
 
     // Same ordering as before: birthday first when due, then matching categories.
     const sortedTemplates = useMemo(() => [...templates].sort((a, b) => {

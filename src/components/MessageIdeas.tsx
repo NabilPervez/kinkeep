@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLive } from '../db/useLive';
 import clsx from 'clsx';
 import { db } from '../db/db';
 import { TONES } from '../data/messageLines';
@@ -22,7 +22,7 @@ export const MessageIdeas: React.FC<MessageIdeasProps> = ({ contact, pickedId, o
     const [theirs, setTheirs] = useState(''); // their message stays on this screen and is never saved
     const [recall, setRecall] = useState('');
 
-    const usedThisWeek = useLiveQuery(async () => {
+    const usedThisWeek = useLive(async () => {
         const others = await db.contacts.filter(c => c.id !== contact.id).toArray();
         return new Set(others.flatMap(c => (c.interactions ?? [])
             .filter(i => i.lineId && i.date > openedAt - 7 * DAY)

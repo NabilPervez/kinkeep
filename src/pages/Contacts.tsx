@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLive } from '../db/useLive';
 import { db } from '../db/db';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ConnectModal } from '../components/ConnectModal'; // Re-use this for quick access
@@ -10,6 +10,7 @@ import clsx from 'clsx';
 import { CATEGORIES, FREQUENCIES, DAYS_OF_WEEK } from '../constants';
 import { Avatar } from '../components/Avatar';
 import { AddSheet } from '../components/AddSheet';
+import { LoadingPeople } from '../components/LoadingPeople';
 import { lastTalkedLabel } from '../utils/dateUtils';
 
 export const Contacts: React.FC = () => {
@@ -20,12 +21,13 @@ export const Contacts: React.FC = () => {
     const [filterCategory, setFilterCategory] = useState<string>('all');
     const [filterFrequency, setFilterFrequency] = useState<string>('all');
 
-    const contacts = useLiveQuery(() =>
+    const saved = useLive(() =>
         db.contacts
             .orderBy('firstName')
             .filter(c => !c.isArchived)
             .toArray()
-    ) || [];
+    );
+    const contacts = saved ?? [];
 
     // Filter logic
     const filteredContacts = contacts.filter(c => {
@@ -51,9 +53,11 @@ export const Contacts: React.FC = () => {
         ...CATEGORIES.map(c => ({ val: c.id, label: c.label }))
     ];
 
+    const justAdded = search ? [] : contacts.filter(c => addedIds.includes(c.id));
+
     // Group by First Letter
     const groupedContacts: { [key: string]: Contact[] } = {};
-    filteredContacts.forEach(c => {
+    filteredContacts.filter(c => !justAdded.includes(c)).forEach(c => {
         const letter = (c.firstName[0] || '?').toUpperCase();
         if (!groupedContacts[letter]) groupedContacts[letter] = [];
         groupedContacts[letter].push(c);
@@ -130,7 +134,6 @@ export const Contacts: React.FC = () => {
         setShowExportMenu(false);
     };
 
-    const justAdded = contacts.filter(c => addedIds.includes(c.id));
     const pinned = filteredContacts.filter(c => c.pinned);
     const togglePin = (c: Contact) => { db.contacts.update(c.id, { pinned: !c.pinned }); sounds.play('pop'); };
     const selectCls = "px-3 py-2 rounded-full glass-input text-sm font-medium text-muted outline-none shrink-0";
@@ -175,7 +178,7 @@ export const Contacts: React.FC = () => {
             <header className="px-4 sm:px-6 pt-10 pb-3">
                 <div className="flex items-end justify-between gap-3">
                     <div>
-                        <p className="kk-eyebrow">{contacts.length} people</p>
+                        <p className="kk-eyebrow">{saved ? `${contacts.length} ${contacts.length === 1 ? 'person' : 'people'}` : 'Loading…'}</p>
                         <h1 className="text-3xl font-semibold mt-1">Your circle.</h1>
                     </div>
                     <div className="flex gap-2 relative">
@@ -215,18 +218,18 @@ export const Contacts: React.FC = () => {
             </div>
 
             <main className="pb-36 px-4 sm:px-6 pt-4">
-                {filteredContacts.length === 0 ? (
+                {!saved ? <LoadingPeople /> : filteredContacts.length === 0 ? (
                     <div className="text-center py-16">
                         <span className="material-symbols-outlined text-[40px] text-faint">person_search</span>
                         <p className="text-muted mt-2">{contacts.length === 0 ? 'No one here yet. Tap Add to start your circle.' : 'No one matches that.'}</p>
                     </div>
                 ) : (
                     <div className="space-y-6">
-                        {justAdded.length > 0 && !search && (
+                        {justAdded.length > 0 && (
                             <section>
                                 <div role="status" className="rounded-2xl bg-gem-emerald-soft px-4 py-3 mb-2">
                                     <p className="font-medium">{justAdded.length} {justAdded.length === 1 ? 'person' : 'people'} added</p>
-                                    <p className="text-sm text-muted">They’ll come up on Today a couple at a time.</p>
+                                    <p className="text-sm text-muted">{justAdded.length === 1 ? 'Today will tell you when to reach out.' : 'They’ll come up on Today a couple at a time.'}</p>
                                 </div>
                                 <ul className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">{justAdded.map(renderRow)}</ul>
                             </section>

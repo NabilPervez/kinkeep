@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLive } from '../db/useLive';
 import { db } from '../db/db';
 import { sounds } from '../utils/sounds';
 import { useNavigate } from 'react-router-dom';
@@ -10,7 +10,7 @@ import type { Contact } from '../types';
 
 export const Planning: React.FC = () => {
     const navigate = useNavigate();
-    const allContacts = useLiveQuery(() => db.contacts.toArray()) || [];
+    const allContacts = useLive(() => db.contacts.toArray()) || [];
 
     // Filter contacts that might need planning (e.g., default frequency or no preferred day)
     // For now, let's just cycle through everyone to be safe, or maybe just "other" category text

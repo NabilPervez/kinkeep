@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLive } from '../db/useLive';
 import { useHoldUpdates } from '../utils/updates';
 import { db } from '../db/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -86,7 +86,7 @@ export const Templates: React.FC = () => {
     };
 
 
-    const templates = useLiveQuery(() => db.templates.toArray()) || [];
+    const templates = useLive(() => db.templates.toArray()) || [];
 
     const filteredTemplates = templates.filter(t => {
         if (filter === 'all') return true;

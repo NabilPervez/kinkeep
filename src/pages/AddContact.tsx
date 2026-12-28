@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { db } from '../db/db';
 import { v4 as uuidv4 } from 'uuid';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLive } from '../db/useLive';
 import { sounds } from '../utils/sounds';
 import { useHoldUpdates } from '../utils/updates';
 import clsx from 'clsx';
@@ -15,7 +15,7 @@ export const AddContact: React.FC = () => {
     const { id } = useParams<{ id: string }>();
 
     // Load existing data if editing
-    const existingContact = useLiveQuery(
+    const existingContact = useLive(
         () => (id ? db.contacts.get(id) : undefined),
         [id]
     );
