@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { db } from '../db/db';
 import { useNavigate } from 'react-router-dom';
+import { ActionRow } from '../components/ActionRow';
 import { CountrySelect } from '../components/CountrySelect';
+import { PageHeader } from '../components/PageHeader';
 import { UpdateCheck } from '../components/UpdateCheck';
 import { getHomeCountry, setHomeCountry } from '../utils/phone';
 
@@ -55,74 +57,42 @@ export const Settings: React.FC = () => {
         }
     };
 
-    const Row: React.FC<{ icon: string; gem: string; title: string; sub: string; onClick?: () => void; danger?: boolean; as?: 'label'; children?: React.ReactNode }> = ({ icon, gem, title, sub, onClick, danger, as, children }) => {
-        const inner = (
-            <>
-                <span className={`size-10 rounded-full flex items-center justify-center shrink-0 bg-gem-${gem}-soft text-gem-${gem}`}>
-                    <span className="material-symbols-outlined text-[20px]">{icon}</span>
-                </span>
-                <span className="flex-1 min-w-0">
-                    <span className={`block font-medium ${danger ? 'text-gem-ruby' : ''}`}>{title}</span>
-                    <span className="block text-sm text-muted">{sub}</span>
-                </span>
-                {!danger && <span className="material-symbols-outlined text-faint">chevron_right</span>}
-                {children}
-            </>
-        );
-        const cls = "kk-row p-4 hover:bg-raised cursor-pointer";
-        return as === 'label' ? <label className={cls}>{inner}</label> : <button onClick={onClick} className={cls}>{inner}</button>;
-    };
-
     return (
         <div className="flex-1 flex flex-col min-w-0">
-            <header className="px-4 sm:px-6 pt-10 pb-4">
-                <p className="kk-eyebrow">Settings</p>
-                <h1 className="text-3xl font-semibold mt-1">Your space. <span className="text-faint">Your data.</span></h1>
-            </header>
+            <PageHeader title="Settings." rest="Saved on this phone only." />
 
-            <main className="px-4 sm:px-6 pb-32 space-y-8">
+            <main className="px-5 pb-10 flex flex-col gap-8">
                 <section>
-                    <h2 className="kk-eyebrow mb-2">Tools</h2>
-                    <div className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">
-                        <Row icon="calendar_month" gem="emerald" title="Outreach planner" sub="Schedule everyone in minutes" onClick={() => navigate('/planning')} />
-                        <Row icon="upload_file" gem="sapphire" title="Add people" sub="From your phone or a contacts file" onClick={() => navigate('/import')} />
-                        <Row icon="chat_bubble" gem="amethyst" title="Message templates" sub="Write once, personalise forever" onClick={() => navigate('/templates')} />
+                    <h2 className="kk-heading">People</h2>
+                    <div className="kk-list">
+                        <ActionRow icon="person_add" title="Add people" sub="From your phone or a contacts file" onClick={() => navigate('/import')} />
+                        <ActionRow icon="calendar_month" title="Set a rhythm for everyone" sub="Goes through your people one at a time" onClick={() => navigate('/planning')} />
                     </div>
                 </section>
 
                 <section>
-                    <h2 className="kk-eyebrow mb-2">Home country</h2>
+                    <h2 className="kk-heading">Home country</h2>
                     <CountrySelect value={country} onChange={code => { setHomeCountry(code); setCountry(code); }} />
                     <p className="text-sm text-muted mt-2">WhatsApp needs this for numbers saved without a country code.</p>
                 </section>
 
                 <section>
-                    <h2 className="kk-eyebrow mb-2">App</h2>
-                    <div className="border border-hairline rounded-2xl overflow-hidden"><UpdateCheck /></div>
-                </section>
-
-                <section>
-                    <h2 className="kk-eyebrow mb-2">Backup</h2>
-                    <div className="border border-hairline rounded-2xl overflow-hidden divide-y divide-hairline">
-                        <Row icon="download" gem="turquoise" title="Export backup" sub="Save everything as a JSON file" onClick={handleExport} />
-                        <Row icon="restore" gem="topaz" title="Restore backup" sub="Load a KinKeep JSON file" as="label">
+                    <h2 className="kk-heading">Backup</h2>
+                    <div className="kk-list">
+                        <ActionRow icon="download" title="Save a backup" sub="Everything in one file. Keep it somewhere safe." onClick={handleExport} />
+                        <ActionRow icon="restore" title="Restore a backup" sub="From a KinKeep backup file">
                             <input type="file" accept="application/json,.json" className="sr-only" onChange={e => handleRestore(e.target.files?.[0])} />
-                        </Row>
+                        </ActionRow>
                     </div>
                 </section>
 
                 <section>
-                    <h2 className="kk-eyebrow mb-2 text-gem-ruby">Danger zone</h2>
-                    <div className="border border-gem-ruby/20 rounded-2xl overflow-hidden">
-                        <Row icon="delete_forever" gem="ruby" title="Delete all data" sub="Reset the app. Can't be undone." onClick={handleNuke} danger />
+                    <h2 className="kk-heading">App</h2>
+                    <div className="kk-list">
+                        <UpdateCheck />
+                        <ActionRow icon="shield" title="Privacy" sub="What KinKeep keeps, and where" onClick={() => window.location.assign('/privacy.html')} />
+                        <ActionRow icon="delete" title="Delete all data" sub="Removes every person and message. This can’t be undone." onClick={handleNuke} danger />
                     </div>
-                </section>
-
-                <section className="pt-4 text-center">
-                    <h3 className="font-semibold">KinKeep</h3>
-                    <p className="text-xs text-faint">Version {__APP_VERSION__} · Stored only on this device</p>
-                    <p className="text-sm text-muted mt-3 max-w-[34ch] mx-auto">Designed to help you stay close to the people who matter most.</p>
-                    <a href="/privacy.html" className="text-sm text-gem-emerald mt-2 inline-block">Privacy</a>
                 </section>
             </main>
         </div>

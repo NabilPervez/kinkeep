@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AddPeopleActions, type ReviewState } from '../components/AddPeopleActions';
+import { PageHeader } from '../components/PageHeader';
 import { ReviewPeople } from '../components/ReviewPeople';
 
 /** Add several people: choose where from, then review them on one screen. */
@@ -19,16 +20,11 @@ export const ImportWizard: React.FC = () => {
 
     return (
         <div className="flex-1 flex flex-col min-w-0">
-            <header className="px-4 sm:px-6 pt-6 pb-4">
-                <button type="button" onClick={() => navigate(-1)} className="kk-icon-btn mb-3" aria-label="Back">
-                    <span className="material-symbols-outlined" aria-hidden>arrow_back</span>
-                </button>
-                <h1 className="text-2xl sm:text-3xl font-semibold">{title}</h1>
-                <p className="text-muted mt-1">{intro}</p>
-            </header>
+            <PageHeader title={title} onBack={() => navigate(-1)} />
+            <p className="px-5 -mt-3 pb-6 text-muted">{intro}</p>
             {review && reviewing
                 ? <ReviewPeople key={location.key} review={review} />
-                : <main className="px-4 sm:px-6"><AddPeopleActions /></main>}
+                : <main className="px-5"><AddPeopleActions /></main>}
         </div>
     );
 };

@@ -69,9 +69,9 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
 
     return (
         <>
-            <main className="flex-1 px-4 sm:px-6 pb-6 flex flex-col gap-5">
+            <main className="flex-1 px-5 pb-6 flex flex-col gap-5">
                 <div role="group" aria-labelledby="set-everyone">
-                    <p id="set-everyone" className="kk-eyebrow mb-2">Set everyone to</p>
+                    <p id="set-everyone" className="kk-label">Set everyone to</p>
                     <div className="flex flex-wrap gap-2">
                         {QUICK_RHYTHMS.map(({ days, label }) => {
                             const active = fresh.every(p => rhythm.get(p.contact.id) === days);
@@ -81,7 +81,7 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
                                     type="button"
                                     aria-pressed={active}
                                     onClick={() => { setRhythm(new Map(fresh.map(p => [p.contact.id, days]))); sounds.play('pop'); }}
-                                    className={clsx('h-11 px-4 rounded-full text-sm font-medium border transition-colors', active ? 'bg-ink text-white border-ink' : 'bg-white text-muted border-hairline')}
+                                    className="kk-choice"
                                 >
                                     {label}
                                 </button>
@@ -101,12 +101,12 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
                 )}
 
                 {visible.length === 0 ? <p className="text-muted text-center py-8">No one matches that.</p> : (
-                    <ul className="border border-hairline rounded-2xl divide-y divide-hairline">
+                    <ul className="kk-list">
                         {visible.slice(0, shown).map(({ contact, phones }) => {
                             const name = displayName(contact);
                             const on = chosen.has(contact.id);
                             return (
-                                <li key={contact.id} className="p-3 flex flex-col gap-2">
+                                <li key={contact.id} className="py-3 flex flex-col gap-2">
                                     <div className="flex items-center gap-3">
                                         <label className="flex items-center gap-3 flex-1 min-w-0 min-h-11 cursor-pointer">
                                             <input type="checkbox" checked={on} onChange={e => toggle([contact.id], e.target.checked)} className="size-5 shrink-0 accent-gem-emerald" />
@@ -155,7 +155,7 @@ export const ReviewPeople: React.FC<{ review: ReviewState }> = ({ review: { fres
                 )}
             </main>
 
-            <div className="sticky bottom-0 bg-white border-t border-hairline px-4 sm:px-6 py-3">
+            <div className="sticky bottom-0 bg-white border-t border-hairline px-5 py-3">
                 {error && <p role="alert" className="text-sm text-gem-ruby mb-2">{error}</p>}
                 <button type="button" onClick={save} disabled={chosen.size === 0 || saving} className="kk-btn-primary w-full h-14 text-base disabled:opacity-40">
                     {saving ? `Adding ${people(chosen.size)}…` : chosen.size === 0 ? 'Choose who to add' : `Add ${people(chosen.size)}`}

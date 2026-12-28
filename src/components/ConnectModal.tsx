@@ -7,12 +7,14 @@ import clsx from 'clsx';
 import { format } from 'date-fns';
 import { getDaysUntilBirthday } from '../utils/sorting';
 import { TEMPLATE_CATEGORIES, SNOOZE_OPTIONS } from '../constants';
+import { categoryNames, talked } from '../utils/people';
 import { logInteraction, CHANNEL_LABEL } from '../utils/interactions';
-import { lastTalkedLabel } from '../utils/dateUtils';
 import { cleanNumber, getHomeCountry, guessCountry, needsCountry, setHomeCountry, toInternationalDigits, type CountryCode } from '../utils/phone';
+import { ActionRow } from './ActionRow';
 import { Avatar } from './Avatar';
 import { CountrySelect } from './CountrySelect';
 import { MessageIdeas } from './MessageIdeas';
+import { Sheet } from './Sheet';
 import { lastNote, type Idea } from '../utils/messageIdeas';
 import { sounds } from '../utils/sounds';
 import type { Interaction } from '../types';
@@ -54,7 +56,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
     const [edited, setEdited] = useState(false);
     const [replaced, setReplaced] = useState<{ message: string; lineId?: string } | null>(null);
     const [templateFilter, setTemplateFilter] = useState<string>('all');
-    const [sheet, setSheet] = useState<null | 'email' | 'snooze' | 'country'>(null);
+    const [sheet, setSheet] = useState<null | 'more' | 'email' | 'snooze' | 'country'>(null);
     const [country, setCountry] = useState<CountryCode | undefined>(() => getHomeCountry() ?? guessCountry(navigator.language));
     const [pendingApp, setPendingApp] = useState<'whatsapp' | 'telegram'>('whatsapp');
     const [toast, setToast] = useState<string | null>(null);
@@ -66,9 +68,9 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
         return () => clearTimeout(t);
     }, [toast]);
 
-    // Lock page scroll behind the sheet; close on Escape.
+    // Escape closes an open sheet first, then this screen.
     useEffect(() => {
-        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose();
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [onClose]);
@@ -172,61 +174,46 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
         onClose();
     };
 
-    const channelBtn = (opts: { icon: string; label: string; onClick: () => void; disabled?: boolean; tone: string }) => (
-        <button
-            onClick={opts.onClick}
-            disabled={opts.disabled}
-            className={clsx("flex flex-col items-center justify-center gap-1 rounded-2xl py-3 px-0.5 min-w-0 text-xs font-medium tracking-tight whitespace-nowrap overflow-hidden transition-transform active:scale-95 disabled:opacity-35 disabled:active:scale-100", opts.tone)}
-        >
-            <span className="material-symbols-outlined text-[22px]">{opts.icon}</span>
-            {opts.label}
-        </button>
-    );
+    const labelOf = (cat: string) => TEMPLATE_CATEGORIES.find(c => c.id === cat)?.label ?? 'Other';
+    const snoozed = Boolean(contact.snoozedUntil && contact.snoozedUntil > Date.now());
+    // The app you used last with them gets the solid button. The buttons never move.
+    const usual = history.find(h => h.channel === 'sms' || h.channel === 'whatsapp')?.channel ?? 'sms';
+    const sendCls = (app: 'sms' | 'whatsapp') => clsx(app === usual ? 'kk-btn-primary' : 'kk-btn-ghost', 'h-12 min-w-0 text-base');
 
     return (
-        <div className="kk-screen fixed inset-0 z-[1000] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`Reach out to ${contact.firstName}`}>
-            {/* Header */}
-            <div className="flex items-center gap-3 px-4 sm:px-6 pt-10 pb-4 border-b border-hairline">
-                <Avatar contact={contact} size={48} />
-                <div className="flex-1 min-w-0">
-                    <h2 className="text-xl font-semibold truncate">{contact.firstName} {contact.lastName}</h2>
-                    <div className="flex gap-2 mt-0.5 flex-wrap">
-                        {isBirthdayUpcoming && <span className="kk-chip bg-gem-ruby-soft text-gem-ruby">🎂 Birthday soon</span>}
-                        {contact.snoozedUntil && contact.snoozedUntil > Date.now() && <span className="kk-chip bg-raised text-muted">Snoozed</span>}
-                        <span className="text-xs text-faint self-center">{lastTalkedLabel(contact)}</span>
-                    </div>
-                </div>
-                {!contact.isSystem && (
-                    <button onClick={() => { onClose(); navigate(`/add-contact/${contact.id}`); }} className="kk-icon-btn" aria-label="Edit contact">
-                        <span className="material-symbols-outlined text-[20px]">edit</span>
+        <div className="kk-screen fixed inset-0 z-[1000] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`Message ${contact.firstName}`}>
+            <div className="shrink-0 border-b border-hairline">
+                <div className="max-w-xl mx-auto flex items-center gap-3 pl-2 pr-3 py-3">
+                    <button type="button" onClick={onClose} className="size-11 shrink-0 flex items-center justify-center rounded-full hover:bg-raised" aria-label="Close">
+                        <span className="material-symbols-outlined" aria-hidden>arrow_back</span>
                     </button>
-                )}
-                <button onClick={onClose} className="kk-icon-btn" aria-label="Close">
-                    <span className="material-symbols-outlined">close</span>
-                </button>
+                    <Avatar contact={contact} size={44} />
+                    <div className="flex-1 min-w-0">
+                        <h1 className="text-lg font-semibold truncate">{contact.firstName} {contact.lastName}</h1>
+                        <p className="text-sm text-muted truncate">
+                            {[isBirthdayUpcoming && 'Birthday soon', snoozed && 'Snoozed', categoryNames(contact), talked(contact)].filter(Boolean).join(' · ')}
+                        </p>
+                    </div>
+                    {!contact.isSystem && (
+                        <button type="button" onClick={() => { onClose(); navigate(`/add-contact/${contact.id}`); }} className="size-11 shrink-0 flex items-center justify-center rounded-full hover:bg-raised" aria-label={`Edit ${contact.firstName}`}>
+                            <span className="material-symbols-outlined text-[22px]" aria-hidden>edit</span>
+                        </button>
+                    )}
+                </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto no-scrollbar">
-                <div className="max-w-xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-6 pb-72">
-                    {/* Memory jogger */}
-                    {(contact.notes || remembered) && (
-                        <section className="rounded-2xl bg-gem-topaz-soft border border-gem-topaz/15 p-4">
-                            <p className="text-xs font-medium text-gem-topaz flex items-center gap-1">
-                                <span className="material-symbols-outlined text-[16px]">lightbulb</span> Remember
-                            </p>
-                            {remembered && <p className="text-sm mt-1"><span className="text-muted">Last time: </span>{remembered.text}</p>}
-                            {contact.notes && <p className="text-sm mt-1 text-muted">{contact.notes}</p>}
-                        </section>
-                    )}
-
-                    {/* Message composer */}
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                <div className="max-w-xl mx-auto px-5 py-5 flex flex-col gap-8">
                     <section>
-                        <div className="flex items-center justify-between mb-2">
-                            <label htmlFor="kk-msg" className="kk-eyebrow">Your message</label>
-                            {replaced && <button type="button" onClick={undoFill} className="text-sm font-medium text-gem-emerald">Bring back what I wrote</button>}
-                        </div>
+                        {(contact.notes || remembered) && (
+                            <div className="mb-4 text-muted break-words">
+                                {remembered && <p>Last time: <span className="text-ink">{remembered.text}</span></p>}
+                                {contact.notes && <p>{contact.notes}</p>}
+                            </div>
+                        )}
                         <textarea
                             id="kk-msg"
+                            aria-label="Your message"
                             value={message}
                             onChange={e => {
                                 setMessage(e.target.value);
@@ -234,63 +221,59 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                                 setEdited(true);
                                 if (!e.target.value.trim()) setLineId(undefined);
                             }}
-                            placeholder={contact.isSystem ? 'Write your message' : `Write to ${contact.firstName}, or start from an idea below`}
-                            rows={3}
-                            className="w-full rounded-2xl glass-input p-4 text-base leading-relaxed resize-none"
+                            placeholder={contact.isSystem ? 'Write your message' : `Write to ${contact.firstName}, or tap an idea below`}
+                            rows={4}
+                            className="kk-textarea"
                         />
+                        {replaced && <button type="button" onClick={undoFill} className="h-11 text-sm font-medium text-gem-emerald">Bring back what I wrote</button>}
                     </section>
 
                     {!contact.isSystem && <MessageIdeas contact={contact} pickedId={lineId} onPick={pickIdea} />}
 
-                    {/* Templates */}
-                    {templates.length > 0 && <section>
-                        <div className="flex items-center justify-between gap-3 mb-2">
-                            <p className="kk-eyebrow shrink-0">Your templates</p>
-                            <div className="flex gap-1.5 overflow-x-auto no-scrollbar min-w-0">
-                                {usedCats.map(cat => (
-                                    <button
-                                        key={cat}
-                                        onClick={() => setTemplateFilter(cat)}
-                                        className={clsx("kk-chip border capitalize shrink-0", templateFilter === cat ? "bg-ink text-white border-ink" : "bg-white text-muted border-hairline")}
-                                    >{cat}</button>
-                                ))}
-                            </div>
-                        </div>
-                            <ul className="flex flex-col gap-2">
+                    {templates.length > 0 && (
+                        <section>
+                            <h2 className="kk-heading">Your messages</h2>
+                            {usedCats.length > 2 && (
+                                <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 mb-3" role="group" aria-label="Show messages for">
+                                    {usedCats.map(cat => (
+                                        <button key={cat} type="button" aria-pressed={templateFilter === cat} onClick={() => setTemplateFilter(cat)} className="kk-choice">{cat === 'all' ? 'All' : labelOf(cat)}</button>
+                                    ))}
+                                </div>
+                            )}
+                            <ul className="kk-list">
                                 {filteredTemplates.map(t => {
-                                    const cat = TEMPLATE_CATEGORIES.find(c => c.id === t.category) || TEMPLATE_CATEGORIES[4];
                                     const active = selectedTemplateId === t.id;
                                     return (
                                         <li key={t.id}>
-                                            <button
-                                                onClick={() => pickTemplate(t.id, t.text)}
-                                                className={clsx("w-full text-left p-4 rounded-2xl border transition-colors", active ? "border-gem-emerald bg-gem-emerald-soft" : "border-hairline hover:bg-raised")}
-                                            >
-                                                <div className="flex items-center justify-between mb-1">
-                                                    <span className={clsx("kk-chip", cat.colorClass)}>{cat.label}</span>
-                                                    {active && <span className="material-symbols-outlined text-gem-emerald text-[20px]">check_circle</span>}
-                                                </div>
-                                                <p className="text-sm text-ink/80 leading-relaxed">{personalise(t.text)}</p>
+                                            <button type="button" aria-pressed={active} onClick={() => pickTemplate(t.id, t.text)} className="kk-row py-4">
+                                                <span className={clsx('flex-1 min-w-0 break-words', active && 'text-gem-emerald font-medium')}>{personalise(t.text)}</span>
+                                                {active && <span className="material-symbols-outlined text-gem-emerald" aria-hidden>check</span>}
                                             </button>
                                         </li>
                                     );
                                 })}
                             </ul>
-                    </section>}
+                        </section>
+                    )}
 
-                    {/* History */}
+                    <section>
+                        <label htmlFor="kk-note" className="kk-heading block">Note for next time</label>
+                        <input id="kk-note" value={note} onChange={e => setNote(e.target.value)} placeholder="New job, a trip, the kids" className="kk-field" />
+                        <p className="text-sm text-muted mt-2">Saved when you send or mark as done.</p>
+                    </section>
+
                     {history.length > 0 && (
                         <section>
-                            <p className="kk-eyebrow mb-2">Recent</p>
-                            <ul className="border border-hairline rounded-2xl divide-y divide-hairline">
+                            <h2 className="kk-heading">History</h2>
+                            <ul className="kk-list">
                                 {history.slice(0, 5).map((h, i) => (
-                                    <li key={i} className="px-4 py-3 text-sm">
+                                    <li key={i} className="py-3">
                                         <div className="flex justify-between gap-2">
                                             <span className="font-medium">{CHANNEL_LABEL[h.channel]}</span>
-                                            <span className="text-faint text-xs">{format(h.date, 'MMM d')}</span>
+                                            <span className="text-muted text-sm">{format(h.date, 'MMM d')}</span>
                                         </div>
-                                        {h.message && <p className="text-muted mt-0.5 line-clamp-2">“{h.message}”</p>}
-                                        {h.note && <p className="text-muted mt-0.5">Note: {h.note}</p>}
+                                        {h.message && <p className="text-sm text-muted mt-0.5 line-clamp-2 break-words">{h.message}</p>}
+                                        {h.note && <p className="text-sm text-muted mt-0.5 break-words">Note: {h.note}</p>}
                                     </li>
                                 ))}
                             </ul>
@@ -299,64 +282,69 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({ contactId, onClose }
                 </div>
             </div>
 
-            {/* Action dock */}
-            <div className="fixed bottom-0 inset-x-0 z-50 bg-white border-t border-hairline pb-safe">
-                <div className="max-w-xl mx-auto px-4 sm:px-6 pt-3 pb-4 flex flex-col gap-3">
-                    <input
-                        value={note}
-                        onChange={e => setNote(e.target.value)}
-                        placeholder="Note for next time (optional): new job, trip, kids…"
-                        className="w-full rounded-full glass-input px-4 py-2.5 text-sm"
-                        aria-label="Note for next time"
-                    />
-                    <div className="grid grid-cols-5 gap-2">
-                        {channelBtn({ icon: 'sms', label: 'Text', onClick: () => handleSendVia('sms'), disabled: !hasPhone, tone: 'bg-gem-sapphire text-white' })}
-                        {channelBtn({ icon: 'chat', label: 'WhatsApp', onClick: () => handleSendVia('whatsapp'), disabled: !hasPhone, tone: 'bg-gem-emerald text-white' })}
-                        {channelBtn({ icon: 'call', label: 'Call', onClick: () => handleSendVia('call'), disabled: !hasPhone, tone: 'bg-gem-amethyst text-white' })}
-                        {channelBtn({ icon: 'mail', label: 'Email', onClick: () => setSheet('email'), tone: 'bg-gem-turquoise text-white' })}
-                        {channelBtn({ icon: 'ios_share', label: 'Share', onClick: handleShare, disabled: !message, tone: 'bg-raised text-ink border border-hairline' })}
-                    </div>
-                    <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
-                        <button onClick={() => setSheet('snooze')} className="kk-btn-ghost py-2.5 text-sm"><span className="material-symbols-outlined text-[18px]">snooze</span>Snooze</button>
-                        <button onClick={() => finish('manual')} className="kk-btn-ghost py-2.5 text-sm text-gem-emerald"><span className="material-symbols-outlined text-[18px]">check</span>Mark done</button>
-                        <button onClick={handleCopy} disabled={!message} className="kk-icon-btn disabled:opacity-35" aria-label="Copy message"><span className="material-symbols-outlined text-[18px]">content_copy</span></button>
+            <div className="shrink-0 bg-white border-t border-hairline pb-safe">
+                <div className="max-w-xl mx-auto px-5 py-3">
+                    {hasPhone ? (
+                        <div className="grid grid-cols-[1fr_1fr_3rem] gap-2">
+                            <button type="button" onClick={() => handleSendVia('sms')} className={sendCls('sms')}>Text</button>
+                            <button type="button" onClick={() => handleSendVia('whatsapp')} className={sendCls('whatsapp')}>WhatsApp</button>
+                            <button type="button" onClick={() => handleSendVia('call')} className="kk-icon-btn !size-12" aria-label={`Call ${contact.firstName}`}>
+                                <span className="material-symbols-outlined" aria-hidden>call</span>
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-2 gap-2">
+                            <button type="button" onClick={() => setSheet('email')} className="kk-btn-primary h-12">Email</button>
+                            <button type="button" onClick={handleShare} disabled={!message} className="kk-btn-ghost h-12 disabled:opacity-40">Share</button>
+                        </div>
+                    )}
+                    <div className="kk-hide-typing grid grid-cols-3 mt-1 -mb-1 text-sm font-medium">
+                        <button type="button" onClick={() => finish('manual')} className="h-11 text-gem-emerald">Mark as done</button>
+                        <button type="button" onClick={() => setSheet('snooze')} className="h-11 text-muted">Snooze</button>
+                        <button type="button" onClick={() => setSheet('more')} className="h-11 text-muted">More ways</button>
                     </div>
                 </div>
-
-                {sheet && (
-                    <>
-                        <div className="fixed inset-0 bg-ink/20 z-40" onClick={() => setSheet(null)} />
-                        <div className="absolute bottom-full mb-2 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-96 z-50 bg-white rounded-2xl border border-hairline shadow-lift p-3">
-                            <p className="text-sm font-medium text-center py-1 mb-1">{{ email: 'Send email with', snooze: 'Show me again', country: 'Which country are your contacts’ numbers from?' }[sheet]}</p>
-                            {sheet === 'email' ? (
-                                <div className="flex flex-col gap-1">
-                                    {([['default', 'Default mail app'], ['gmail', 'Gmail'], ['yahoo', 'Yahoo Mail']] as const).map(([p, l]) => (
-                                        <button key={p} onClick={() => handleSendVia('email', p)} className="kk-row rounded-xl px-3 py-3 hover:bg-raised text-sm font-medium">{l}</button>
-                                    ))}
-                                    {hasPhone && <button onClick={() => handleSendVia('telegram')} className="kk-row rounded-xl px-3 py-3 hover:bg-raised text-sm font-medium">Telegram instead</button>}
-                                </div>
-                            ) : sheet === 'country' ? (
-                                <div className="flex flex-col gap-3">
-                                    <p className="text-sm text-muted text-center">{contact.firstName}’s number has no country code, and {pendingApp === 'whatsapp' ? 'WhatsApp' : 'Telegram'} needs one. We’ll only ask once.</p>
-                                    <CountrySelect value={country} onChange={setCountry} />
-                                    <button
-                                        type="button"
-                                        disabled={!country}
-                                        onClick={() => { if (country) { setHomeCountry(country); handleSendVia(pendingApp); } }}
-                                        className="kk-btn-primary h-11 text-sm disabled:opacity-40"
-                                    >Continue</button>
-                                </div>
-                            ) : (
-                                <div className="grid grid-cols-3 gap-2">
-                                    {SNOOZE_OPTIONS.map(o => (
-                                        <button key={o.days} onClick={() => handleSnooze(o.days)} className="kk-btn-ghost py-3 text-sm">{o.label}</button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </>
-                )}
             </div>
+
+            {sheet && (
+                <Sheet
+                    key={sheet}
+                    title={{ more: 'More ways to send', email: 'Send an email', snooze: 'Remind me again in', country: 'Your home country' }[sheet]}
+                    onClose={() => setSheet(null)}
+                >
+                    {sheet === 'more' ? (
+                        <div className="kk-list">
+                            <ActionRow icon="mail" title="Email" onClick={() => setSheet('email')} />
+                            {hasPhone && <ActionRow icon="send" title="Telegram" sub="Copies your message for you to paste" onClick={() => handleSendVia('telegram')} />}
+                            <ActionRow icon="ios_share" title="Another app" sub={message ? undefined : 'Write a message first'} disabled={!message} onClick={() => { setSheet(null); handleShare(); }} />
+                            <ActionRow icon="content_copy" title="Copy message" sub={message ? undefined : 'Write a message first'} disabled={!message} onClick={() => { setSheet(null); handleCopy(); }} />
+                        </div>
+                    ) : sheet === 'email' ? (
+                        <div className="kk-list">
+                            {([['default', 'My mail app'], ['gmail', 'Gmail in the browser'], ['yahoo', 'Yahoo Mail in the browser']] as const).map(([provider, label]) => (
+                                <ActionRow key={provider} icon="mail" title={label} onClick={() => handleSendVia('email', provider)} />
+                            ))}
+                        </div>
+                    ) : sheet === 'country' ? (
+                        <div className="flex flex-col gap-4">
+                            <p className="text-muted">{contact.firstName}’s number has no country code, and {pendingApp === 'whatsapp' ? 'WhatsApp' : 'Telegram'} needs one. We’ll only ask once.</p>
+                            <CountrySelect value={country} onChange={setCountry} />
+                            <button
+                                type="button"
+                                disabled={!country}
+                                onClick={() => { if (country) { setHomeCountry(country); handleSendVia(pendingApp); } }}
+                                className="kk-btn-primary h-12 disabled:opacity-40"
+                            >Continue</button>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-3 gap-2">
+                            {SNOOZE_OPTIONS.map(o => (
+                                <button key={o.days} type="button" onClick={() => handleSnooze(o.days)} className="kk-btn-ghost h-12 text-sm">{o.days === 1 ? '1 day' : o.label}</button>
+                            ))}
+                        </div>
+                    )}
+                </Sheet>
+            )}
 
             {toast && (
                 <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[1100] bg-ink text-white text-sm rounded-full px-4 py-2" role="status">{toast}</div>

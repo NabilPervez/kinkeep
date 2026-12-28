@@ -3,8 +3,7 @@ import { useLive } from '../db/useLive';
 import { db } from '../db/db';
 import { sounds } from '../utils/sounds';
 import { useNavigate } from 'react-router-dom';
-import { Avatar } from '../components/Avatar';
-import clsx from 'clsx';
+import { PageHeader } from '../components/PageHeader';
 import { DAYS_OF_WEEK, CATEGORIES, FREQUENCIES } from '../constants';
 import type { Contact } from '../types';
 
@@ -71,125 +70,56 @@ export const Planning: React.FC = () => {
 
     if (!currentContact) {
         return (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-                <h2 className="text-2xl font-semibold mb-4">All Done!</h2>
-                <p className="opacity-60 mb-8">You've planned your outreach for all contacts.</p>
-                <button
-                    onClick={() => navigate('/')}
-                    className="kk-btn-primary px-8 py-3"
-                >
-                    Go Home
-                </button>
+            <div className="flex-1 flex flex-col min-w-0">
+                <PageHeader title="Everyone has a rhythm." onBack={() => navigate('/')} backIcon="close" />
+                <main className="px-5">
+                    <button type="button" onClick={() => navigate('/')} className="kk-btn-primary w-full h-12">Go to Today</button>
+                </main>
             </div>
         );
     }
 
     return (
-        <div className="flex-1 flex flex-col min-h-full bg-transparent relative overflow-hidden">
-            <header className="sticky top-0 z-50 flex items-center justify-between px-4 pt-12 pb-2">
-                <button onClick={() => navigate('/')} className="kk-icon-btn">
-                    <span className="material-symbols-outlined">close</span>
-                </button>
-                <div className="kk-chip bg-raised text-muted">
-                    {currentIndex + 1} / {allContacts.length}
-                </div>
-                <div className="size-10" />
-            </header>
+        <div className="flex-1 flex flex-col min-w-0">
+            <PageHeader
+                title={`${currentContact.firstName} ${currentContact.lastName}`.trim()}
+                rest={`${currentIndex + 1} of ${allContacts.length}`}
+                onBack={() => navigate('/')}
+                backIcon="close"
+            />
 
-            <main className="relative z-10 flex-1 flex flex-col items-center justify-center max-w-md mx-auto w-full px-4 pt-4">
-
-                {/* Contact Card */}
-                <div className="glass-card w-full p-8 rounded-3xl flex flex-col items-center text-center mb-8 animate-in zoom-in-95 duration-500">
-                    <div className="mb-5"><Avatar contact={currentContact} size={104} /></div>
-                    <h2 className="text-3xl font-semibold mb-1">
-                        {currentContact.firstName}
-                    </h2>
-                    <p className="text-faint text-lg">{currentContact.lastName}</p>
-                </div>
-
-                {/* Interaction Area (Single Screen) */}
-                <div className="w-full space-y-6 pb-20">
-                    {/* 1. Category */}
-                    <div className="space-y-2">
-                        <h3 className="kk-eyebrow">Categories</h3>
-                        <div className="flex flex-wrap gap-2">
-                            {CATEGORIES.map(cat => (
-                                <button
-                                    key={cat.id}
-                                    onClick={() => {
-                                        toggleCategory(cat.id);
-                                        sounds.play('click');
-                                    }}
-                                    className={clsx(
-                                        "px-4 py-2 rounded-full text-sm font-medium transition-all border",
-                                        categories.includes(cat.id)
-                                            ? clsx(cat.colorClass, "ring-2 ring-current ring-offset-1")
-                                            : "bg-white border-hairline text-muted hover:bg-raised"
-                                    )}
-                                >
-                                    {cat.label}
-                                </button>
-                            ))}
-                        </div>
+            <main className="px-5 flex-1 flex flex-col gap-6">
+                <fieldset>
+                    <legend className="kk-label">Categories</legend>
+                    <div className="flex flex-wrap gap-2">
+                        {CATEGORIES.map(cat => (
+                            <button key={cat.id} type="button" aria-pressed={categories.includes(cat.id)} onClick={() => { toggleCategory(cat.id); sounds.play('click'); }} className="kk-choice">{cat.label}</button>
+                        ))}
                     </div>
+                </fieldset>
 
-                    {/* 2. Frequency */}
-                    <div className="space-y-2">
-                        <h3 className="kk-eyebrow">Frequency</h3>
-                        <div className="grid grid-cols-3 gap-2">
-                            {FREQUENCIES.map(opt => (
-                                <button
-                                    key={opt.value}
-                                    onClick={() => {
-                                        sounds.play('click');
-                                        setSelectedFrequency(opt.value);
-                                    }}
-                                    className={clsx(
-                                        "h-10 rounded-full text-sm font-medium transition-all border",
-                                        selectedFrequency === opt.value
-                                            ? clsx(opt.colorClass, "ring-2 ring-current ring-offset-1")
-                                            : "bg-white border-hairline text-muted hover:bg-raised"
-                                    )}
-                                >
-                                    {opt.label}
-                                </button>
-                            ))}
-                        </div>
+                <fieldset>
+                    <legend className="kk-label">How often</legend>
+                    <div className="flex flex-wrap gap-2">
+                        {FREQUENCIES.map(opt => (
+                            <button key={opt.value} type="button" aria-pressed={selectedFrequency === opt.value} onClick={() => { setSelectedFrequency(opt.value); sounds.play('click'); }} className="kk-choice">{opt.label}</button>
+                        ))}
                     </div>
+                </fieldset>
 
-                    {/* 3. Preferred Day */}
-                    <div className="space-y-2">
-                        <h3 className="kk-eyebrow">Preferred Day</h3>
-                        <div className="grid grid-cols-7 gap-1">
-                            {DAYS_OF_WEEK.map(day => (
-                                <button
-                                    key={day.value}
-                                    onClick={() => {
-                                        sounds.play('click');
-                                        setSelectedDay(day.value);
-                                    }}
-                                    className={clsx(
-                                        "h-10 rounded-lg text-xs font-semibold transition-all border flex items-center justify-center",
-                                        selectedDay === day.value
-                                            ? clsx(day.colorClass, "ring-2 ring-current ring-offset-1")
-                                            : "bg-white border-hairline text-muted hover:bg-raised"
-                                    )}
-                                >
-                                    {day.label[0]}
-                                </button>
-                            ))}
-                        </div>
+                <fieldset>
+                    <legend className="kk-label">Best day to talk</legend>
+                    <div className="grid grid-cols-7 gap-1">
+                        {DAYS_OF_WEEK.map(day => (
+                            <button key={day.value} type="button" aria-label={day.fullLabel} aria-pressed={selectedDay === day.value} onClick={() => { setSelectedDay(day.value); sounds.play('click'); }} className="kk-choice min-w-0 !px-0">{day.label}</button>
+                        ))}
                     </div>
+                </fieldset>
 
-                    <button
-                        onClick={handleSave}
-                        disabled={selectedFrequency === null || selectedDay === null || categories.length === 0}
-                        className="kk-btn-primary w-full h-14 text-lg disabled:opacity-30 disabled:pointer-events-none mt-4"
-                    >
-                        Save & Next
-                    </button>
+                <div className="sticky bottom-0 mt-auto -mx-5 px-5 py-3 bg-white border-t border-hairline flex gap-2">
+                    <button type="button" onClick={nextContact} className="kk-btn-ghost h-12 px-6">Skip</button>
+                    <button type="button" onClick={handleSave} disabled={selectedFrequency === null || selectedDay === null || categories.length === 0} className="kk-btn-primary h-12 flex-1 disabled:opacity-40">Save rhythm</button>
                 </div>
-
             </main>
         </div>
     );

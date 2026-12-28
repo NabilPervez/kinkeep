@@ -50,7 +50,7 @@ export const MessageIdeas: React.FC<MessageIdeasProps> = ({ contact, pickedId, o
     return (
         <section aria-labelledby="ideas-title" className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
-                <h3 id="ideas-title" className="kk-eyebrow">{replying ? 'Reply ideas' : 'Ideas'}</h3>
+                <h2 id="ideas-title" className="text-base font-semibold">{replying ? 'Reply ideas' : 'Ideas'}</h2>
                 <button type="button" onClick={() => setReplying(r => !r)} className="h-11 -my-2 text-sm font-medium text-gem-emerald">
                     {replying ? 'Back to ideas' : 'Reply to their message'}
                 </button>
@@ -65,7 +65,7 @@ export const MessageIdeas: React.FC<MessageIdeasProps> = ({ contact, pickedId, o
                         aria-label={`What ${contact.firstName} wrote`}
                         placeholder={`Paste what ${contact.firstName} wrote`}
                         rows={2}
-                        className="w-full rounded-2xl glass-input p-4 text-base leading-relaxed resize-none"
+                        className="kk-textarea"
                     />
                     <p className="text-xs text-muted mt-1">Read on your phone only, and not saved.</p>
                 </div>
@@ -73,7 +73,7 @@ export const MessageIdeas: React.FC<MessageIdeasProps> = ({ contact, pickedId, o
 
             <div aria-live="polite">
                 {ideas.length > 0 && (
-                    <ul className="flex flex-col gap-2">
+                    <ul className="kk-list">
                         {ideas.map(idea => {
                             const picked = idea.id === pickedId;
                             return (
@@ -82,10 +82,13 @@ export const MessageIdeas: React.FC<MessageIdeasProps> = ({ contact, pickedId, o
                                         type="button"
                                         aria-pressed={picked}
                                         onClick={() => onPick(idea)}
-                                        className={clsx('w-full text-left px-4 py-3 rounded-2xl border transition-colors', picked ? 'border-gem-emerald bg-gem-emerald-soft' : 'border-hairline hover:bg-raised')}
+                                        className="kk-row py-4"
                                     >
-                                        <span className="block text-xs font-medium text-muted">{idea.label}</span>
-                                        <span className="block text-base leading-snug mt-0.5">{idea.text}</span>
+                                        <span className="flex-1 min-w-0">
+                                            <span className={clsx('block break-words', picked && 'text-gem-emerald font-medium')}>{idea.text}</span>
+                                            <span className="block text-sm text-muted mt-1">{idea.label}</span>
+                                        </span>
+                                        {picked && <span className="material-symbols-outlined text-gem-emerald" aria-hidden>check</span>}
                                     </button>
                                 </li>
                             );

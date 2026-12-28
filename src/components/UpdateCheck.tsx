@@ -22,10 +22,8 @@ export const UpdateCheck: React.FC = () => {
     };
 
     return (
-        <button type="button" onClick={check} disabled={status === 'checking'} className="kk-row p-4 hover:bg-raised">
-            <span className="size-10 rounded-full flex items-center justify-center shrink-0 bg-gem-emerald-soft text-gem-emerald">
-                <span className="material-symbols-outlined text-[20px]" aria-hidden>system_update</span>
-            </span>
+        <button type="button" onClick={check} disabled={status === 'checking'} className="kk-row min-h-14 py-3 gap-4">
+            <span className="material-symbols-outlined text-muted shrink-0" aria-hidden>system_update</span>
             <span className="flex-1 min-w-0">
                 <span className="block font-medium">Check for updates</span>
                 <span role="status" className="block text-sm text-muted">{MESSAGE[status]}</span>

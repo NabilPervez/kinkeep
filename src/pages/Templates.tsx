@@ -1,428 +1,159 @@
-import React, { useState, useRef } from 'react';
-import { useLive } from '../db/useLive';
-import { useHoldUpdates } from '../utils/updates';
-import { db } from '../db/db';
+import React, { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import clsx from 'clsx';
-import type { Template } from '../types';
-import { sounds } from '../utils/sounds';
-import { useNavigate } from 'react-router-dom';
+import { useLive } from '../db/useLive';
+import { db } from '../db/db';
 import { TEMPLATE_CATEGORIES } from '../constants';
+import { ActionRow } from '../components/ActionRow';
+import { MessageField } from '../components/MessageField';
+import { PageHeader } from '../components/PageHeader';
+import { Sheet } from '../components/Sheet';
+import { WriteForGroups } from '../components/WriteForGroups';
+import { useHoldUpdates } from '../utils/updates';
+import { sounds } from '../utils/sounds';
+import type { Template } from '../types';
+
+const labelOf = (id: string) => TEMPLATE_CATEGORIES.find(c => c.id === id)?.label ?? 'Other';
+
+/** Shows {NAME} as a word, so a message reads the way it will be sent. */
+const Readable: React.FC<{ text: string }> = ({ text }) => (
+    <>{text.split('{NAME}').map((part, i) => <React.Fragment key={i}>{i > 0 && <span className="text-gem-emerald font-medium">Name</span>}{part}</React.Fragment>)}</>
+);
 
 export const Templates: React.FC = () => {
-    const navigate = useNavigate();
-    const [filter, setFilter] = useState<string>('all');
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [filter, setFilter] = useState('all');
+    const [draft, setDraft] = useState<Template | null>(null); // the message being written or changed
+    const [isNew, setIsNew] = useState(false);
+    const [writing, setWriting] = useState(false);
+    const [more, setMore] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     useHoldUpdates();
 
-    // Simple state for creating new template (inline or modal? let's do inline for simplicity)
-    // Standard Edit/Create State
-    const [isCreating, setIsCreating] = useState(false);
-    const [templateToEdit, setTemplateToEdit] = useState<Template | null>(null);
-    const [newTemplate, setNewTemplate] = useState<Partial<Template>>({ category: 'friends', text: '', isDefault: false });
+    const saved = useLive(() => db.templates.toArray());
+    const templates = saved ?? [];
+    const groups = TEMPLATE_CATEGORIES.filter(c => templates.some(t => t.category === c.id));
+    const active = groups.some(g => g.id === filter) ? filter : 'all';
+    const shown = templates.filter(t => active === 'all' || t.category === active);
 
-    // Wizard State
-    const [isWizardOpen, setIsWizardOpen] = useState(false);
-    const [wizardStep, setWizardStep] = useState(0);
-    const [wizardData, setWizardData] = useState<Record<string, string>>({});
-
-    const createDefaultPrompt = (categoryId: string) => {
-        switch (categoryId) {
-            case 'islamic': return "Salaam {NAME}, hope you're doing well!";
-            case 'friends': return "Hey {NAME}, what's up?";
-            case 'colleagues': return "Hi {NAME}, hope work is going well.";
-            case 'birthday': return "Happy Birthday {NAME}! Hope you have a great day.";
-            default: return "Hi {NAME}, decided to reach out!";
-        }
-    };
-
-    // Reset form helper
-    const resetForm = () => {
-        setTemplateToEdit(null);
-        setNewTemplate({ category: 'friends', text: '' });
-        setIsCreating(false);
-    };
-
-    const startWizard = () => {
-        setWizardStep(0);
-        setWizardData({});
-        setIsWizardOpen(true);
+    const startNew = () => {
+        const category = active === 'all' ? 'friends' : active as Template['category'];
+        setIsNew(true);
+        setDraft({ id: uuidv4(), category, text: '', isDefault: false });
         sounds.play('click');
     };
 
-    const handleWizardNext = async () => {
-        const currentCategory = TEMPLATE_CATEGORIES[wizardStep];
-        const currentText = wizardData[currentCategory.id] || '';
-
-        if (!currentText.trim()) {
-            alert('Please enter a template message.');
-            return;
-        }
-
-        if (wizardStep < TEMPLATE_CATEGORIES.length - 1) {
-            setWizardStep(prev => prev + 1);
-            sounds.play('click');
-        } else {
-            // Finish
-            const newTemplates: Template[] = Object.entries(wizardData).map(([catId, text]) => ({
-                id: uuidv4(),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                category: catId as any,
-                text: text,
-                isDefault: false
-            }));
-
-            // Add the last one too since state update might be laggy if we didn't update wizardData yet? 
-            // Actually better to just use the value from the input or ensure state is updated. 
-            // React state updates are scheduled.
-            // Let's rely on the fact that onChange updates `wizardData`.
-            // Wait, the current text input needs to be saved to `wizardData` BEFORE moving next or finishing.
-            // My onChange implementation will update `wizardData` directly.
-
-            await db.templates.bulkAdd(newTemplates);
-            sounds.play('success');
-            setIsWizardOpen(false);
-        }
-    };
-
-
-    const templates = useLive(() => db.templates.toArray()) || [];
-
-    const filteredTemplates = templates.filter(t => {
-        if (filter === 'all') return true;
-        return t.category.toLowerCase() === filter.toLowerCase();
-    });
-
-    const handleDeleteTemplate = async (id: string, e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (confirm('Delete this template?')) {
-            await db.templates.delete(id);
-            sounds.play('delete');
-        }
-    };
-
-    const handleEditClick = (t: Template, e: React.MouseEvent) => {
-        e.stopPropagation();
-        setTemplateToEdit(t);
-        setNewTemplate(t);
-        setIsCreating(true);
-        sounds.play('click');
-    };
-
-    const handleSave = async () => {
-        if (!newTemplate.text) return;
-
-        if (templateToEdit) {
-            await db.templates.update(templateToEdit.id, {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                category: newTemplate.category as any,
-                text: newTemplate.text,
-            });
-        } else {
-            await db.templates.add({
-                id: uuidv4(),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                category: newTemplate.category as any,
-                text: newTemplate.text,
-                isDefault: false
-            });
-        }
+    const save = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!draft?.text.trim()) return;
+        await db.templates.put({ ...draft, text: draft.text.trim() });
         sounds.play('success');
-        resetForm();
+        setDraft(null);
     };
 
-    const handleExport = async () => {
-        const allTemplates = await db.templates.toArray();
-        const json = JSON.stringify(allTemplates, null, 2);
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'kinkeep_templates.json';
-        a.click();
+    const remove = async () => {
+        if (!draft || !confirm('Delete this message?')) return;
+        await db.templates.delete(draft.id);
+        sounds.play('delete');
+        setDraft(null);
+    };
+
+    const exportAll = () => {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(templates, null, 2)], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'kinkeep_templates.json';
+        link.click();
         URL.revokeObjectURL(url);
-        sounds.play('pop');
+        setMore(false);
     };
 
-    const handleImportClick = () => {
-        fileInputRef.current?.click();
-    };
-
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const importFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = async (ev) => {
-            try {
-                const content = ev.target?.result as string;
-                const imported = JSON.parse(content);
-                if (!Array.isArray(imported)) throw new Error('Invalid format');
-
-                // Add with new IDs to avoid conflicts
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const newTemplates = imported.map((t: any) => ({
-                    ...t,
-                    id: uuidv4() // Always new ID
-                }));
-
-                await db.templates.bulkAdd(newTemplates);
-                sounds.play('success');
-                // clear input
-                if (fileInputRef.current) fileInputRef.current.value = '';
-            } catch (err) {
-                alert('Failed to import templates. Invalid JSON.');
-            }
-        };
-        reader.readAsText(file);
+        setMore(false);
+        setError(null);
+        try {
+            const imported: unknown = JSON.parse(await file.text());
+            if (!Array.isArray(imported)) throw new Error('not a list');
+            await db.templates.bulkAdd(imported.map(t => ({ ...t, id: uuidv4() }))); // new ids, so nothing is replaced
+            sounds.play('success');
+        } catch (err) {
+            console.error(err);
+            setError('That file isn’t a KinKeep messages file.');
+        }
     };
-
-    const filterOptions = [{ id: 'all', label: 'All' }, ...TEMPLATE_CATEGORIES];
 
     return (
+        <div className="flex-1 flex flex-col min-w-0">
+            <PageHeader title="Messages." rest="Yours to reuse.">
+                <button type="button" onClick={() => setMore(true)} className="kk-icon-btn" aria-label="More">
+                    <span className="material-symbols-outlined" aria-hidden>more_horiz</span>
+                </button>
+            </PageHeader>
 
-        <div className="flex-1 flex flex-col bg-transparent">
-            <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                className="hidden"
-                accept=".json"
-            />
-            <header className="sticky top-0 z-50 glass-panel border-b-0 pb-2 px-4">
-                <div className="flex items-center justify-between pt-12 pb-2">
-                    <button onClick={() => navigate(-1)} className="flex items-center justify-center size-10 -ml-2 rounded-full text-ink hover:bg-raised transition-colors">
-                        <span className="material-symbols-outlined">arrow_back</span>
-                    </button>
-                    <h1 className="text-xl font-semibold leading-tight tracking-tight">Templates</h1>
-                    <div className="flex gap-2 -mr-2">
-                        <button
-                            onClick={handleExport}
-                            className="flex items-center justify-center size-10 rounded-full glass-input hover:bg-raised text-ink transition-all"
-                            title="Export Templates"
-                        >
-                            <span className="material-symbols-outlined text-[20px]">download</span>
-                        </button>
-                        <button
-                            onClick={handleImportClick}
-                            className="flex items-center justify-center size-10 rounded-full glass-input hover:bg-raised text-ink transition-all"
-                            title="Import Templates"
-                        >
-                            <span className="material-symbols-outlined text-[20px]">upload</span>
-                        </button>
-                        <button
-                            onClick={startWizard}
-                            className="flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-gem-amethyst text-white transition-all active:scale-95"
-                            title="Personalize Templates Wizard"
-                        >
-                            <span className="material-symbols-outlined text-[20px]">auto_fix_high</span>
-                            <span className="text-sm font-semibold hidden sm:inline">Wizard</span>
-                        </button>
-                        <button
-                            onClick={() => {
-                                setIsCreating(true);
-                                sounds.play('click');
-                            }}
-                            className="flex items-center justify-center size-10 rounded-full bg-primary text-white hover:bg-primary/90 transition-all active:scale-95"
-                        >
-                            <span className="material-symbols-outlined">add</span>
-                        </button>
+            <main className="px-5 pb-10 flex flex-col gap-5">
+                <div className="flex gap-2">
+                    <button type="button" onClick={startNew} className="kk-btn-primary h-12 flex-1 text-sm">Write a message</button>
+                    <button type="button" onClick={() => setWriting(true)} className="kk-btn-ghost h-12 flex-1 text-sm">One for each group</button>
+                </div>
+                {error && <p role="alert" className="text-sm text-gem-ruby">{error}</p>}
+
+                {groups.length > 1 && (
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5" role="group" aria-label="Show messages for">
+                        {[{ id: 'all', label: 'All' }, ...groups].map(g => (
+                            <button key={g.id} type="button" aria-pressed={active === g.id} onClick={() => { setFilter(g.id); sounds.play('pop'); }} className="kk-choice">{g.label}</button>
+                        ))}
                     </div>
-                </div>
+                )}
 
-                {/* Filter Chips */}
-                <div className="pb-2 overflow-x-auto no-scrollbar flex gap-2 w-full">
-                    {filterOptions.map(cat => {
-                        const styleClass = 'colorClass' in cat ? (cat as any).colorClass : "bg-ink text-white border-ink";
-                        return (
-                            <button
-                                key={cat.id}
-                                onClick={() => {
-                                    setFilter(cat.id);
-                                    sounds.play('pop');
-                                }}
-                                className={clsx(
-                                    "px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap border backdrop-blur-md shrink-0",
-                                    filter === cat.id
-                                        ? styleClass
-                                        : "glass-input text-muted hover:bg-raised border-transparent"
-                                )}
-                            >
-                                {cat.label}
-                            </button>
-                        )
-                    })}
-                </div>
-            </header>
-
-            <main className="flex-1 overflow-y-auto no-scrollbar pb-32 px-6 pt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-min">
-                {filteredTemplates.map(template => (
-                    <div key={template.id} className="group relative p-5 rounded-3xl glass-card hover:scale-[1.01] transition-all duration-300 break-inside-avoid">
-                        <p className="text-base font-medium leading-relaxed text-ink pr-0 mb-3">
-                            "{template.text}"
-                        </p>
-                        <div className="flex items-center justify-between">
-                            {(() => {
-                                const catObj = TEMPLATE_CATEGORIES.find(c => c.id === template.category);
-                                return (
-                                    <span className={clsx("text-xs font-semibold px-2 py-1 rounded-md", catObj?.colorClass || "bg-raised text-muted")}>
-                                        {catObj?.label || template.category}
+                {saved?.length === 0 && <p className="text-muted">No messages yet. Write one you send often, and it’s ready next time you text someone.</p>}
+                {shown.length > 0 && (
+                    <ul className="kk-list">
+                        {shown.map(t => (
+                            <li key={t.id}>
+                                <button type="button" onClick={() => { setIsNew(false); setDraft(t); sounds.play('click'); }} className="kk-row py-4">
+                                    <span className="flex-1 min-w-0">
+                                        <span className="block break-words"><Readable text={t.text} /></span>
+                                        <span className="block text-sm text-muted mt-1">{labelOf(t.category)}</span>
                                     </span>
-                                );
-                            })()}
-                            <div className="flex gap-2">
-                                <button
-                                    onClick={(e) => handleEditClick(template, e)}
-                                    className="size-8 flex items-center justify-center rounded-full text-faint hover:bg-primary/10 hover:text-primary transition-colors"
-                                >
-                                    <span className="material-symbols-outlined text-[18px]">edit</span>
+                                    <span className="material-symbols-outlined text-faint text-[20px]" aria-hidden>edit</span>
                                 </button>
-                                <button
-                                    onClick={(e) => handleDeleteTemplate(template.id, e)}
-                                    className="size-8 flex items-center justify-center rounded-full text-faint hover:bg-red-50 hover:text-red-500 transition-colors"
-                                >
-                                    <span className="material-symbols-outlined text-[18px]">delete</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                ))}
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </main>
 
-            {/* Create/Edit Modal - Lifted */}
-            {isCreating && (
-                <div className="fixed inset-0 z-[1001] bg-ink/30 backdrop-blur-md flex items-end sm:items-center justify-center">
-                    <div className="glass-panel w-full max-w-md sm:rounded-3xl rounded-t-3xl p-6 pb-[calc(3rem+var(--safe-bottom))] animate-in slide-in-from-bottom-10 fade-in-20 !bg-white/90">
-                        <h3 className="text-xl font-semibold mb-6">
-                            {templateToEdit ? 'Edit Template' : 'New Template'}
-                        </h3>
-                        <div className="space-y-5">
-                            <div>
-                                <label className="block text-xs font-semibold uppercase text-muted mb-2">Category</label>
-                                <select
-                                    className="w-full h-12 rounded-xl border border-hairline glass-input px-4 font-semibold text-ink outline-none focus:ring-2 focus:ring-primary/50"
-                                    value={newTemplate.category}
-                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                    onChange={e => setNewTemplate({ ...newTemplate, category: e.target.value as any })}
-                                >
-                                    {TEMPLATE_CATEGORIES.map(cat => (
-                                        <option key={cat.id} value={cat.id} >{cat.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-semibold uppercase text-muted mb-2">Message</label>
-                                <textarea
-                                    className="w-full rounded-xl border border-hairline glass-input p-4 h-32 text-base leading-relaxed text-ink outline-none focus:ring-2 focus:ring-primary/50 resize-none"
-                                    placeholder="Hey {NAME}, ..."
-                                    value={newTemplate.text}
-                                    onChange={e => setNewTemplate({ ...newTemplate, text: e.target.value })}
-                                />
-                                <p className="text-xs text-faint mt-2 font-medium">Use <code>{`{NAME}`}</code> as a placeholder.</p>
-                            </div>
-                            <div className="flex gap-4 pt-4">
-                                <button
-                                    onClick={resetForm}
-                                    className="flex-1 h-12 rounded-xl border border-hairline font-semibold text-gray-600 hover:bg-raised transition-colors"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={handleSave}
-                                    className="flex-1 h-12 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark transition-all"
-                                >
-                                    Save
-                                </button>
-                            </div>
+            {draft && (
+                <Sheet title={isNew ? 'New message' : 'Edit message'} onClose={() => setDraft(null)}>
+                    <form onSubmit={save} className="flex flex-col gap-5">
+                        <MessageField label="Message" value={draft.text} onChange={text => setDraft({ ...draft, text })} autoFocus={isNew} />
+                        <label>
+                            <span className="kk-label">Who it’s for</span>
+                            <select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value as Template['category'] })} className="kk-field">
+                                {TEMPLATE_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                            </select>
+                        </label>
+                        <div className="flex gap-2">
+                            {!isNew && <button type="button" onClick={remove} className="kk-btn-ghost h-12 px-5 !text-gem-ruby">Delete</button>}
+                            <button disabled={!draft.text.trim()} className="kk-btn-primary h-12 flex-1 disabled:opacity-40">Save message</button>
                         </div>
-                    </div>
-                </div>
+                    </form>
+                </Sheet>
             )}
 
-            {/* Wizard Modal */}
-            {isWizardOpen && (
-                <div className="fixed inset-0 z-[1001] bg-ink/30 backdrop-blur-md flex items-center justify-center p-4">
-                    <div className="glass-panel w-full max-w-2xl rounded-3xl p-8 animate-in zoom-in-95 fade-in-0 duration-300 !bg-white/95 relative overflow-hidden">
-
-                        {/* Progress Bar */}
-                        <div className="absolute top-0 left-0 w-full h-1 bg-gray-100">
-                            <div
-                                className="h-full bg-primary transition-all duration-500 ease-out"
-                                style={{ width: `${((wizardStep + 1) / TEMPLATE_CATEGORIES.length) * 100}%` }}
-                            />
-                        </div>
-
-                        <div className="mb-8 mt-2">
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="text-xs font-semibold text-primary">
-                                    Step {wizardStep + 1} of {TEMPLATE_CATEGORIES.length}
-                                </span>
-                                <button
-                                    onClick={() => setIsWizardOpen(false)}
-                                    className="text-faint hover:text-gray-600"
-                                >
-                                    <span className="material-symbols-outlined">close</span>
-                                </button>
-                            </div>
-                            <h2 className="text-3xl font-semibold text-ink mb-2">
-                                {TEMPLATE_CATEGORIES[wizardStep].label}
-                            </h2>
-                            <p className="text-muted text-lg">
-                                How would you reach out to your {TEMPLATE_CATEGORIES[wizardStep].label.toLowerCase()} contacts?
-                            </p>
-                        </div>
-
-                        <div className="space-y-6">
-                            <div className="relative">
-                                <textarea
-                                    className="w-full rounded-2xl border-2 border-transparent bg-gray-50 p-6 h-48 text-xl leading-relaxed text-ink outline-none focus:border-primary/50 focus:bg-white transition-all resize-none"
-                                    placeholder={`e.g., Hey {NAME}, just thinking of you! How have you been?`}
-                                    value={wizardData[TEMPLATE_CATEGORIES[wizardStep].id] || ''}
-                                    onChange={e => setWizardData({ ...wizardData, [TEMPLATE_CATEGORIES[wizardStep].id]: e.target.value })}
-                                    autoFocus
-                                />
-                                <div className="absolute bottom-4 right-4 flex gap-2">
-                                    <button
-                                        onClick={() => setWizardData({ ...wizardData, [TEMPLATE_CATEGORIES[wizardStep].id]: createDefaultPrompt(TEMPLATE_CATEGORIES[wizardStep].id) })}
-                                        className="px-3 py-1.5 rounded-lg bg-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-300 transition-colors"
-                                        title="Use AI Suggestion (Simulation)"
-                                    >
-                                        Use Suggestion
-                                    </button>
-                                </div>
-                            </div>
-
-                            <p className="text-sm text-faint font-medium flex items-center gap-2">
-                                <span className="material-symbols-outlined text-[18px]">info</span>
-                                Pro tip: Use <code>{`{NAME}`}</code> to automatically insert the contact's name.
-                            </p>
-
-                            <div className="flex gap-4 pt-4">
-                                <button
-                                    onClick={() => {
-                                        if (wizardStep > 0) {
-                                            setWizardStep(prev => prev - 1);
-                                            sounds.play('click');
-                                        }
-                                    }}
-                                    disabled={wizardStep === 0}
-                                    className="px-8 h-14 rounded-2xl font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                                >
-                                    Back
-                                </button>
-                                <button
-                                    onClick={handleWizardNext}
-                                    className="flex-1 h-14 rounded-2xl bg-primary text-white font-semibold text-lg hover:bg-primary-dark hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-                                >
-                                    {wizardStep === TEMPLATE_CATEGORIES.length - 1 ? 'Finish & Save' : 'Next Category'}
-                                    <span className="material-symbols-outlined">arrow_forward</span>
-                                </button>
-                            </div>
-                        </div>
+            {more && (
+                <Sheet title="Messages file" onClose={() => setMore(false)}>
+                    <div className="kk-list">
+                        <ActionRow icon="download" title="Save messages to a file" onClick={exportAll} disabled={templates.length === 0} />
+                        <ActionRow icon="upload" title="Add messages from a file">
+                            <input type="file" accept=".json" className="sr-only" onChange={importFile} />
+                        </ActionRow>
                     </div>
-                </div>
+                </Sheet>
             )}
 
+            {writing && <WriteForGroups onClose={() => setWriting(false)} />}
         </div>
     );
 };

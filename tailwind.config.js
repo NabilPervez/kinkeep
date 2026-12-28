@@ -41,7 +41,7 @@ export default {
         danger: v('--color-danger'),
         ink: '#14161A',
         muted: '#5B6070',
-        faint: '#8A8F9C',
+        faint: '#6E7382',
         hairline: '#E7E7E7',
         raised: '#F7F6F3',
         gem,

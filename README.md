@@ -74,6 +74,15 @@ export default defineConfig([
 # kinkeep
 
 
+## v1.4 — calmer layout
+
+- **One layout for every screen:** a two-line title, plain rows with hairlines, one solid button. Boxes, gradients and coloured chips are gone; the category colour is on the avatar only. Rules from the `web-design-cisco` and `taste-frontend` skills.
+- **Today** leads with who is due and one person to message. People due later are folded away.
+- **People** is one A to Z list. Exports and the rhythm planner are under the ••• button.
+- **Message screen:** Text, WhatsApp and Call stay above the keyboard. The app you last used with someone gets the solid button. Email, Telegram, sharing and copying are under More ways.
+- **Messages:** a button adds the person's name, with a preview, and groups can be skipped.
+- Shared parts: `PageHeader`, `PersonRow`, `ActionRow`, `MessageField`, and the `kk-` classes in `src/index.css`.
+
 ## v1.3 — fresh start
 
 - **1.3.2, tab bar:** the app frame is pinned to the screen edges. Chrome on Android can keep an old `100dvh` value after switching apps, which pushed the tab bar 56px off the screen.

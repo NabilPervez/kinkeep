@@ -44,12 +44,12 @@ export const TEMPLATE_CATEGORIES = [
 
 export const FREQUENCIES = [
     { value: 1, label: 'Daily', colorClass: 'bg-gem-ruby-soft text-gem-ruby border border-gem-ruby/15' },
-    { value: 3, label: 'Every 3 Days', colorClass: 'bg-gem-garnet-soft text-gem-garnet border border-gem-garnet/15' },
+    { value: 3, label: 'Every 3 days', colorClass: 'bg-gem-garnet-soft text-gem-garnet border border-gem-garnet/15' },
     { value: 7, label: 'Weekly', colorClass: 'bg-gem-topaz-soft text-gem-topaz border border-gem-topaz/15' },
-    { value: 14, label: 'Bi-Weekly', colorClass: 'bg-gem-emerald-soft text-gem-emerald border border-gem-emerald/15' },
+    { value: 14, label: 'Every 2 weeks', colorClass: 'bg-gem-emerald-soft text-gem-emerald border border-gem-emerald/15' },
     { value: 30, label: 'Monthly', colorClass: 'bg-gem-turquoise-soft text-gem-turquoise border border-gem-turquoise/15' },
-    { value: 90, label: 'Quarterly', colorClass: 'bg-gem-sapphire-soft text-gem-sapphire border border-gem-sapphire/15' },
-    { value: 180, label: 'Every 6 Months', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
+    { value: 90, label: 'Every 3 months', colorClass: 'bg-gem-sapphire-soft text-gem-sapphire border border-gem-sapphire/15' },
+    { value: 180, label: 'Every 6 months', colorClass: 'bg-gem-amethyst-soft text-gem-amethyst border border-gem-amethyst/15' },
     { value: 365, label: 'Yearly', colorClass: 'bg-gem-onyx-soft text-gem-onyx border border-gem-onyx/15' },
 ] as const;
 

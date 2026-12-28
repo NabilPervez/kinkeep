@@ -16,8 +16,8 @@ const navItems = [
 
 export const Logo: React.FC<{ size?: number }> = ({ size = 32 }) => (
     <div
-        className="flex items-center justify-center rounded-xl text-white shrink-0"
-        style={{ width: size, height: size, background: 'linear-gradient(135deg,#0E7A55,#1F4FB8 60%,#6B3FA0)' }}
+        className="flex items-center justify-center rounded-xl text-white bg-primary shrink-0"
+        style={{ width: size, height: size }}
     >
         <span className="material-symbols-outlined" style={{ fontSize: size * 0.6 }}>favorite</span>
     </div>
@@ -72,7 +72,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             </div>
 
             {/* Mobile tab bar */}
-            <nav className="md:hidden w-full shrink-0 z-50 glass-panel border-t border-hairline pb-safe">
+            <nav className="kk-hide-typing md:hidden w-full shrink-0 -mt-px relative z-50 bg-white border-t border-hairline pb-safe">
                 <div className="grid grid-cols-4 h-16">
                     {navItems.map((item) => {
                         const active = isActive(item.path);
