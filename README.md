@@ -74,6 +74,10 @@ export default defineConfig([
 # kinkeep
 
 
+## v1.3 — fresh start
+
+- When eight or more people are due, Today offers to spread them out at 2, 3 or 5 a day. "Last talked" doesn't change, and it can be undone.
+
 ## v1.2 — messages that sound like you
 
 - **Three different ideas per person:** a question, an offer and a plain hello, matched to how you talk to them (playful, warm, respectful, professional) and greeting (Hey or Salaam).

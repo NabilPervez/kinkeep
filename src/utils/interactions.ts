@@ -10,7 +10,7 @@ export async function logInteraction(contactId: string, channel: Interaction['ch
         ...(sent?.message.trim() ? { message: sent.message.trim().slice(0, 500), lineId: sent.lineId } : {}),
     };
     const interactions = [entry, ...(contact.interactions || [])].slice(0, 50);
-    await db.contacts.update(contactId, { lastContacted: entry.date, interactions });
+    await db.contacts.update(contactId, { lastContacted: entry.date, interactions, plannedFor: undefined });
 }
 
 export const CHANNEL_LABEL: Record<Interaction['channel'], string> = {

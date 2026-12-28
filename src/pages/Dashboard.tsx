@@ -7,6 +7,7 @@ import { ConnectModal } from '../components/ConnectModal';
 import { Onboarding } from '../components/Onboarding';
 import { Avatar } from '../components/Avatar';
 import { AddPeopleActions } from '../components/AddPeopleActions';
+import { FreshStart } from '../components/FreshStart';
 import { getNextDueDate, lastTalkedLabel } from '../utils/dateUtils';
 import { sounds } from '../utils/sounds';
 import { format, differenceInCalendarDays, isToday, isTomorrow, startOfWeek } from 'date-fns';
@@ -104,6 +105,7 @@ export const Dashboard: React.FC = () => {
                         ))}
                     </div>
                 )}
+                <FreshStart contacts={contacts} />
             </header>
 
             <div className="sticky top-0 z-30 glass-panel border-b border-hairline px-4 sm:px-6 py-2">

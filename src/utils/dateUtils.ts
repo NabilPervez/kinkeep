@@ -2,6 +2,8 @@ import { addDays, differenceInCalendarDays, formatDistanceStrict, isSameDay, sta
 import type { Contact } from '../types';
 
 export const getNextDueDate = (contact: Contact, now: number = Date.now()): number => {
+    if (contact.plannedFor) return contact.plannedFor;
+
     // Not talked yet: use the planned first check-in, or today for people added before plans existed.
     if (!contact.lastContacted) return contact.firstDueAt ?? now;
 

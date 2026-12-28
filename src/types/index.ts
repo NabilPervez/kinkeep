@@ -22,6 +22,7 @@ export interface Contact {
     frequencyDays: number;    // e.g., 7, 30, 90, 365
     lastContacted: number;    // Unix Timestamp; 0 = not talked yet
     firstDueAt?: number;      // Planned first check-in, used until lastContacted is set
+    plannedFor?: number;      // Day set by Fresh start; replaces the due date until you talk
     birthday?: string;        // Format: "MM-DD" or "YYYY-MM-DD"
 
     // State Management
